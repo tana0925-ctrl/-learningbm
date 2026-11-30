@@ -26,7 +26,10 @@
     lastAt = Date.now();
     fetch('/api/pj/rewards', { credentials: 'include', cache: 'no-store' }).then(function (r) { return r.ok ? r.json() : null; }).then(function (j) {
       if (!j || !j.ok || !j.list || !j.list.length) return;
-      var g = j.list.filter(function (x) { return !later[x.id]; })[0];
+      var today = new Date(Date.now() + 9 * 3600000).toISOString().slice(0, 10);   /* PJ_LG_LOCK_V1 🔒は 1日 1回だけ 出す */
+      var seen = function (x) { try { return localStorage.getItem('pjLockSeen_' + x.id) === today; } catch (e) { return false; } };
+      var g = j.list.filter(function (x) { return !later[x.id] && !(x.lock && seen(x)); })[0];
+      if (g && g.lock) { try { localStorage.setItem('pjLockSeen_' + g.id, today); } catch (e) {} }
       if (g) show(g, j.eq || {});
     }).catch(function () {});
   }
@@ -41,8 +44,10 @@
       + '<div style="font-size:20px;font-weight:900;color:#0f766e">🎁 ごほうびが とどいたよ！</div>'
       + '<div style="margin:8px 0 12px;color:#334155;font-size:14px">' + esc(why(g)) + (g.t === 'lg' ? '' : '<br>どっちに する？') + '</div>'
       + (g.t === 'lg' ? '' : '<button data-pk="tk" style="display:block;width:100%;margin:6px 0;padding:12px;border-radius:14px;border:2px solid #14b8a6;background:#f0fdfa;font-weight:900;font-size:16px;cursor:pointer">' + NM[g.t] + '<br><small style="font-weight:700;color:#475569">' + USE[g.t] + '</small></button>')
-      + '<button data-pk="coin" style="display:block;width:100%;margin:6px 0;padding:12px;border-radius:14px;border:2px solid #f59e0b;background:#fffbeb;font-weight:900;font-size:16px;cursor:pointer">💰 ' + amt + 'コイン' + (g.t === 'lg' ? ' うけとる' : '') + '<br><small style="font-weight:700;color:#475569">アプリの なんにでも つかえる</small></button>'
-      + '<div style="text-align:center;margin-top:6px"><button data-pk="later" style="border:none;background:none;color:#64748b;font-size:13px;cursor:pointer;text-decoration:underline">あとで えらぶ</button></div>'
+      + (g.lock ? ('<button disabled style="display:block;width:100%;margin:6px 0;padding:12px;border-radius:14px;border:2px solid #cbd5e1;background:#f1f5f9;color:#94a3b8;font-weight:900;font-size:16px">🔒 ' + amt + 'コイン</button>'
+        + '<div style="text-align:center;font-size:14px;font-weight:900;color:#b45309;margin:4px 0">📮 これから 家庭学習を あと <span style="font-size:18px">' + Math.max(0, (Number(g.lock.need) || 0) - (Number(g.have) || 0)) + '日</span> 出したら 受け取れるよ！<br><span style="font-size:12px;color:#64748b">（' + (Number(g.have) || 0) + ' / ' + (Number(g.lock.need) || 0) + '日）</span></div>')
+        : '' + '<button data-pk="coin" style="display:block;width:100%;margin:6px 0;padding:12px;border-radius:14px;border:2px solid #f59e0b;background:#fffbeb;font-weight:900;font-size:16px;cursor:pointer">💰 ' + amt + 'コイン' + (g.t === 'lg' ? ' うけとる' : '') + '<br><small style="font-weight:700;color:#475569">アプリの なんにでも つかえる</small></button>')
+      + '<div style="text-align:center;margin-top:6px"><button data-pk="later" style="border:none;background:none;color:#64748b;font-size:13px;cursor:pointer;text-decoration:underline">' + (g.lock ? 'とじる' : 'あとで えらぶ') + '</button></div>'
       + '<div class="pjg-msg" style="text-align:center;font-weight:900;color:#0f766e;min-height:1.2em"></div></div>';
     document.body.appendChild(bg);
     var busy = false;

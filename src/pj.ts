@@ -409,7 +409,17 @@ export function installPj(app: any, d: Deps) {
     const ctx = await dayCtx(c, w, L.st)
     const ck0 = L.st.rw && L.st.rw.ck
     await grantTickets(c, w, L.st, ctx)
-    if ((L.st.rw && L.st.rw.ck) !== ck0) await save(c.env, w.sid, L.st, L.ver)
+    let dirty = (L.st.rw && L.st.rw.ck) !== ck0
+    // PJ_LG_LOCK_V1 🔒の ごほうび：from の日から 出した 家庭学習の 日数を 数えて、たりたら 🔓
+    for (const g of (L.st.pg || [])) {
+      if (!g || !g.lock) continue
+      try {
+        const r: any = await c.env.DB.prepare('SELECT count(DISTINCT day_key) AS n FROM homework_submissions WHERE user_id=? AND day_key>=? AND COALESCE(rest_day,0)=0').bind(String(w.sid), String(g.lock.from || '')).first()
+        g.have = Math.min(Number(g.lock.need) || 0, Number(r && r.n) || 0)
+        if (g.have >= (Number(g.lock.need) || 0)) { delete g.lock; delete g.have; dirty = true }
+      } catch (_e) {}
+    }
+    if (dirty) await save(c.env, w.sid, L.st, L.ver)
     return c.json({ ok: true, list: L.st.pg || [], eq: COIN_EQ })
   })
   // 📣 PJ_REWARD_PROGRESS_V1（2026-11-12）家庭学習の ごほうびまで あと どれくらい（阪神マンが 提出の あとに 言う）
@@ -445,6 +455,7 @@ export function installPj(app: any, d: Deps) {
     const i = (st.pg || []).findIndex((g: any) => g.id === id)
     if (i < 0) return err(c, 404, 'none')
     const g = st.pg[i]
+    if (g.lock) return err(c, 403, 'locked')   // PJ_LG_LOCK_V1 まだ 🔒（家庭学習が たりない）
     const pick = g.t === 'lg' ? 'coin' : pick0   // リーグの 賞は コインだけ
     st.pg.splice(i, 1)
     st.tk = st.tk || {}
@@ -1014,16 +1025,19 @@ export function installPj(app: any, d: Deps) {
       if (days.length && ids.length) {
         const r: any = await c.env.DB.prepare('SELECT user_id AS u, count(DISTINCT day_key) AS n FROM homework_submissions WHERE user_id IN (' + ids.map(() => '?').join(',') + ') AND day_key IN (' + days.map(() => '?').join(',') + ') AND COALESCE(rest_day,0)=0 GROUP BY user_id').bind(...ids, ...days).all()
         const hn: any = {}; ((r && r.results) || []).forEach((x: any) => { hn[String(x.u)] = Number(x.n) || 0 })
-        ids.forEach((u) => { const n = hn[u] || 0; pz[u].hw = n; pz[u].need = need; if (n < need) { pz[u].coins = 0; pz[u].nohw = 1 } })
+        ids.forEach((u) => { const n = hn[u] || 0; pz[u].hw = n; pz[u].need = need; if (n < need) { pz[u].orig = pz[u].coins; pz[u].coins = 0; pz[u].nohw = 1 } })
       }
     } catch (_e) {}
     L.pz = pz
     if (!(await lgSave(c.env, cid, wk, sp, L, row.ver))) return false
     for (const u of Object.keys(pz)) {
-      if (!pz[u].coins) continue   // PJ_LG_HW_V1 賞金なしの 子には ごほうびを 入れない
+      // PJ_LG_LOCK_V1（11/30 先生の指示）家庭学習が 足りない子にも ごほうびは とどく。ただし 🔒。これから 家庭学習を あと N日 出すと 受け取れる
+      const lock = pz[u].nohw ? { need: Math.max(1, (Number(pz[u].need) || 1) - (Number(pz[u].hw) || 0)), from: jstToday() } : null
+      const amt = lock ? (Number(pz[u].orig) || 0) : pz[u].coins
+      if (!amt) continue
       for (let i = 0; i < 3; i++) {
         const U = await load(c.env, u)
-        U.st.pg = (U.st.pg || []).filter((x: any) => x.id !== 'lg' + sp + wk).concat([{ id: 'lg' + sp + wk, t: 'lg', sp, wk, rank: pz[u].rank, coins: pz[u].coins }]).slice(-20)
+        U.st.pg = (U.st.pg || []).filter((x: any) => x.id !== 'lg' + sp + wk).concat([Object.assign({ id: 'lg' + sp + wk, t: 'lg', sp, wk, rank: pz[u].rank, coins: amt }, lock ? { lock } : {})]).slice(-20)
         if (await save(c.env, u, U.st, U.ver)) break
       }
     }
