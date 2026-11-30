@@ -9,7 +9,6 @@
   if (window.__PJGIFT_V1__) return; window.__PJGIFT_V1__ = 1;
   var NM = { ext: '🤝 契約延長券', normal: '🎟 ノーマル券', pos: '🎯 ポジション券', rare: '💎 レア券', super: '🌟 スーパーレア券' };
   var USE = { ext: '先生PJで 選手の 契約を 10日 のばせる', normal: '先生PJで ノーマルスカウトが 1回', pos: '先生PJで ポジション別スカウトが 1回', rare: '先生PJで レアスカウトが 1回', super: '先生PJで ★3の 強い 選手が かならず 出る' };
-  var shown = false, later = {}, lastAt = 0;
   function md(dk) { var p = String(dk || '').split('-'); return p.length < 3 ? '' : Number(p[1]) + '/' + Number(p[2]); }
   function esc(s) { return String(s == null ? '' : s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
   function why(g) {
@@ -20,66 +19,93 @@
   }
   function viewOnly() { return !!window.__VIEWAS_ON__; }
 
-  function check(force) {
-    if (shown || viewOnly()) return;
-    if (!force && Date.now() - lastAt < 3 * 60000) return;
-    lastAt = Date.now();
-    fetch('/api/pj/rewards', { credentials: 'include', cache: 'no-store' }).then(function (r) { return r.ok ? r.json() : null; }).then(function (j) {
-      if (!j || !j.ok || !j.list || !j.list.length) return;
-      var today = new Date(Date.now() + 9 * 3600000).toISOString().slice(0, 10);   /* PJ_LG_LOCK_V1 🔒は 1日 1回だけ 出す */
-      var seen = function (x) { try { return localStorage.getItem('pjLockSeen_' + x.id) === today; } catch (e) { return false; } };
-      var g = j.list.filter(function (x) { return !later[x.id] && !(x.lock && seen(x)); })[0];
-      if (g && g.lock) { try { localStorage.setItem('pjLockSeen_' + g.id, today); } catch (e) {} }
-      if (g) show(g, j.eq || {});
-    }).catch(function () {});
+  /* 📥 PJGIFT_BOX_V1（11/30 先生の指示）ポップアップは やめて、ヘッダーの「📥 ごほうびボックス」に とどける */
+  var cache = null, busy = false;
+  function load() {
+    return fetch('/api/pj/rewards', { credentials: 'include', cache: 'no-store' }).then(function (r) { return r.ok ? r.json() : null; })
+      .then(function (j) { cache = (j && j.ok) ? j : { list: [], eq: {} }; return cache; }).catch(function () { return { list: [], eq: {} }; });
   }
-
-  function show(g, eq) {
-    shown = true;
-    var bg = document.createElement('div');
-    bg.id = 'pjGiftModal';
-    bg.style.cssText = 'position:fixed;inset:0;z-index:99999;background:rgba(15,23,42,.55);display:flex;align-items:center;justify-content:center;padding:16px';
-    var amt = g.t === 'lg' ? (Number(g.coins) || 0) : (Number(eq[g.t]) || 0);
-    bg.innerHTML = '<div style="background:#fff;border-radius:18px;max-width:420px;width:100%;padding:18px;box-shadow:0 10px 40px rgba(0,0,0,.3);font-family:inherit">'
-      + '<div style="font-size:20px;font-weight:900;color:#0f766e">🎁 ごほうびが とどいたよ！</div>'
-      + '<div style="margin:8px 0 12px;color:#334155;font-size:14px">' + esc(why(g)) + (g.t === 'lg' ? '' : '<br>どっちに する？') + '</div>'
-      + (g.t === 'lg' ? '' : '<button data-pk="tk" style="display:block;width:100%;margin:6px 0;padding:12px;border-radius:14px;border:2px solid #14b8a6;background:#f0fdfa;font-weight:900;font-size:16px;cursor:pointer">' + NM[g.t] + '<br><small style="font-weight:700;color:#475569">' + USE[g.t] + '</small></button>')
-      + (g.lock ? ('<button disabled style="display:block;width:100%;margin:6px 0;padding:12px;border-radius:14px;border:2px solid #cbd5e1;background:#f1f5f9;color:#94a3b8;font-weight:900;font-size:16px">🔒 ' + amt + 'コイン</button>'
-        + '<div style="text-align:center;font-size:14px;font-weight:900;color:#b45309;margin:4px 0">📮 これから 家庭学習を あと <span style="font-size:18px">' + Math.max(0, (Number(g.lock.need) || 0) - (Number(g.have) || 0)) + '日</span> 出したら 受け取れるよ！<br><span style="font-size:12px;color:#64748b">（' + (Number(g.have) || 0) + ' / ' + (Number(g.lock.need) || 0) + '日）</span></div>')
-        : '' + '<button data-pk="coin" style="display:block;width:100%;margin:6px 0;padding:12px;border-radius:14px;border:2px solid #f59e0b;background:#fffbeb;font-weight:900;font-size:16px;cursor:pointer">💰 ' + amt + 'コイン' + (g.t === 'lg' ? ' うけとる' : '') + '<br><small style="font-weight:700;color:#475569">アプリの なんにでも つかえる</small></button>')
-      + '<div style="text-align:center;margin-top:6px"><button data-pk="later" style="border:none;background:none;color:#64748b;font-size:13px;cursor:pointer;text-decoration:underline">' + (g.lock ? 'とじる' : 'あとで えらぶ') + '</button></div>'
-      + '<div class="pjg-msg" style="text-align:center;font-weight:900;color:#0f766e;min-height:1.2em"></div></div>';
-    document.body.appendChild(bg);
-    var busy = false;
-    bg.addEventListener('click', function (ev) {
-      var b = ev.target && ev.target.closest ? ev.target.closest('[data-pk]') : null;
-      if (!b || busy) return;
-      var pk = b.getAttribute('data-pk');
-      if (pk === 'later') { later[g.id] = 1; close(); return; }
-      busy = true;
-      fetch('/api/pj/rewards/claim', { method: 'POST', credentials: 'include', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ id: g.id, pick: pk }) })
-        .then(function (r) { return r.json(); }).then(function (j) {
-          var m = bg.querySelector('.pjg-msg');
-          if (!j || !j.ok) { busy = false; if (m) m.textContent = 'うまく いかなかったよ。もう一回 おしてね'; return; }
-          if (pk === 'coin') {
-            try {
-              if (window.player || window.getPlayer) { var player = window.player || window.getPlayer();
-                player.coins = (Number(player.coins) || 0) + (Number(j.amount) || 0);   /* PJGIFT_LOCAL_V1 サーバの 古い 数字で 上書きしない（端末で ふえた ぶんが 消えて「ふえない」ように 見えていた） */
-                if (typeof j.pjGiftCoins === 'number') player._pjGiftCoins = j.pjGiftCoins;
-                if (typeof saveData === 'function') saveData();
-              }
-              var ce = document.getElementById('coinCount'); if (ce && window.player) ce.innerText = player.coins || 0;
-            } catch (e) {}
-            if (m) m.textContent = '💰 ' + j.amount + 'コイン もらったよ！';
-          } else if (m) m.textContent = NM[g.t] + ' を もらったよ！ 先生PJで つかってね';
-          setTimeout(function () { close(); try { if (typeof window.PJ_AFTER_GIFT === 'function') window.PJ_AFTER_GIFT(); } catch (e) {} check(true); }, 1300);
-        }).catch(function () { busy = false; var m = bg.querySelector('.pjg-msg'); if (m) m.textContent = 'うまく いかなかったよ。もう一回 おしてね'; });
+  function amtOf(g, eq) { return g.t === 'lg' ? (Number(g.coins) || 0) : (Number(eq[g.t]) || 0); }
+  var BTN = 'display:block;width:100%;margin:6px 0;padding:10px;border-radius:12px;font-weight:900;font-size:15px;';
+  function card(g, eq) {
+    var amt = amtOf(g, eq), h = '<div data-pjg="' + esc(g.id) + '" style="border:2px solid ' + (g.lock ? '#e5e7eb' : '#5eead4') + ';border-radius:12px;padding:10px;margin-bottom:10px;background:' + (g.lock ? '#f9fafb' : '#f0fdfa') + ';">';
+    h += '<div style="font-weight:900;font-size:14px;color:#0f172a">' + esc(why(g)) + '</div>';
+    if (g.t !== 'lg') h += '<div style="font-size:12px;color:#6b7280;margin:2px 0">どっちに する？</div>'
+      + '<button data-pk="tk" style="' + BTN + 'border:2px solid #14b8a6;background:#fff;cursor:pointer">' + NM[g.t] + '<br><small style="font-weight:700;color:#475569">' + USE[g.t] + '</small></button>';
+    if (g.lock) {
+      var need = Number(g.lock.need) || 0, have = Number(g.have) || 0;
+      h += '<button disabled style="' + BTN + 'border:2px solid #cbd5e1;background:#e5e7eb;color:#9ca3af;cursor:not-allowed">🔒 ' + amt + 'コイン</button>'
+        + '<div style="text-align:center;font-size:13px;font-weight:900;color:#b45309">📮 これから 家庭学習を あと <span style="font-size:17px">' + Math.max(0, need - have) + '日</span> 出したら 受け取れるよ！ <span style="font-size:12px;color:#64748b">（' + have + ' / ' + need + '日）</span></div>';
+    } else {
+      h += '<button data-pk="coin" style="' + BTN + 'border:2px solid #f59e0b;background:#fffbeb;cursor:pointer">💰 ' + amt + 'コイン' + (g.t === 'lg' ? ' 受け取る' : '') + '<br><small style="font-weight:700;color:#475569">アプリの なんにでも つかえる</small></button>';
+    }
+    return h + '<div class="pjg-msg" style="text-align:center;font-weight:900;color:#0f766e;font-size:13px;min-height:1em"></div></div>';
+  }
+  function claim(box, g, pk) {
+    if (busy) return; busy = true;
+    var m = box.querySelector('.pjg-msg');
+    fetch('/api/pj/rewards/claim', { method: 'POST', credentials: 'include', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ id: g.id, pick: pk }) })
+      .then(function (r) { return r.json(); }).then(function (j) {
+        busy = false;
+        if (!j || !j.ok) { if (m) m.textContent = 'うまく いかなかったよ。もう一回 おしてね'; return; }
+        if (pk === 'coin') {
+          try {
+            var player = window.getPlayer ? window.getPlayer() : window.player;
+            if (player) {
+              player.coins = (Number(player.coins) || 0) + (Number(j.amount) || 0);   /* PJGIFT_LOCAL_V1 */
+              if (typeof j.pjGiftCoins === 'number') player._pjGiftCoins = j.pjGiftCoins;
+              try { window.__coinWhy = '🎁 ごほうび'; } catch (e) {}
+              if (typeof saveData === 'function') saveData();
+              var ce = document.getElementById('coinCount'); if (ce) ce.innerText = player.coins || 0;
+            }
+          } catch (e) {}
+          if (m) m.textContent = '💰 ' + j.amount + 'コイン もらったよ！';
+        } else if (m) m.textContent = NM[g.t] + ' を もらったよ！ 先生PJで つかってね';
+        box.querySelectorAll('button').forEach(function (b) { b.disabled = true; b.style.opacity = '.5'; });
+        try { if (typeof window.PJ_AFTER_GIFT === 'function') window.PJ_AFTER_GIFT(); } catch (e) {}
+        setTimeout(function () { try { window.updateRewardBadge && window.updateRewardBadge(); } catch (e) {} }, 300);
+      }).catch(function () { busy = false; if (m) m.textContent = 'うまく いかなかったよ。もう一回 おしてね'; });
+  }
+  function addToBox() {
+    var body = document.getElementById('rewardBoxBody');
+    if (!body || viewOnly()) return;
+    load().then(function (j) {
+      var list = (j.list || []); if (!list.length) return;
+      var old = body.querySelector('#pjGiftSec'); if (old) old.remove();
+      // 「今は 受け取る ごほうびは ないよ」だけ なら けす
+      if (/今は受け取るごほうびはないよ/.test(body.textContent || '') && body.children.length <= 1) body.innerHTML = '';
+      var sec = document.createElement('div'); sec.id = 'pjGiftSec';
+      sec.innerHTML = '<div style="font-weight:900;color:#0f766e;margin:4px 0 6px;">🎁 家庭学習・リーグの ごほうび</div>' + list.map(function (g) { return card(g, j.eq || {}); }).join('');
+      body.insertBefore(sec, body.firstChild);
+      sec.addEventListener('click', function (ev) {
+        var b = ev.target && ev.target.closest ? ev.target.closest('[data-pk]') : null; if (!b || b.disabled) return;
+        var box = b.closest('[data-pjg]'), id = box && box.getAttribute('data-pjg');
+        var g = list.filter(function (x) { return x.id === id; })[0]; if (g) claim(box, g, b.getAttribute('data-pk'));
+      });
     });
-    function close() { try { bg.parentNode.removeChild(bg); } catch (e) {} shown = false; }
   }
-
-  setTimeout(function () { check(true); }, 4000);
-  setInterval(function () { check(false); }, 60000);
-  document.addEventListener('visibilitychange', function () { if (!document.hidden) check(false); });
-  window.PJGIFT = { check: check };
+  function hook() {
+    if (typeof window._rbRenderBox === 'function' && !window._rbRenderBox.__pjg) {
+      var o = window._rbRenderBox;
+      window._rbRenderBox = function () { var r = o.apply(this, arguments); Promise.resolve(r).then(addToBox, addToBox); return r; };
+      window._rbRenderBox.__pjg = 1;
+    }
+    if (typeof window.updateRewardBadge === 'function' && !window.updateRewardBadge.__pjg) {
+      var u = window.updateRewardBadge;
+      window.updateRewardBadge = function () {
+        var r = u.apply(this, arguments);
+        Promise.resolve(r).then(function () { return load(); }).then(function (j) {
+          var n = (j.list || []).filter(function (g) { return !g.lock; }).length; if (!n) return;
+          var b = document.getElementById('headerRewardBadge'); if (!b) return;
+          var cur = b.classList.contains('hidden') ? 0 : (Number(b.textContent) || 0);
+          b.textContent = cur + n; b.classList.remove('hidden');
+        }).catch(function () {});
+        return r;
+      };
+      window.updateRewardBadge.__pjg = 1;
+    }
+  }
+  hook(); setTimeout(hook, 1500); setTimeout(hook, 5000);
+  setInterval(function () { if (!document.hidden) try { window.updateRewardBadge && window.updateRewardBadge(); } catch (e) {} }, 180000);
+  window.PJGIFT = { check: function () { try { window.updateRewardBadge && window.updateRewardBadge(); } catch (e) {} } };
 })();
