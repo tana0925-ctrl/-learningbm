@@ -398,6 +398,13 @@ export function installPj(app: any, d: Deps) {
     await ensure(c.env)
     const w: any = await who(c, d)
     if (w.error || !w.classId) return c.json({ ok: true, list: [], eq: COIN_EQ })
+    // PJ_LG_PRIZE_AUTO_V1（11/30）先週の リーグの 賞金は、だれかが 前の週の リーグ画面を 開かないと 決まらなかった（野球が 未配布だった）。
+    //   アプリを 開いた ときにも 野球・サッカー 両方 決める（もう 決まって いれば 何もしない）
+    try {
+      await ensureLg(c.env)
+      const cid = lgCid(w), pwk = d.addDay(mondayOf(jstToday()), -7)
+      for (const sp of ['bb', 'sc']) { const r2 = await lgLoad(c.env, cid, pwk, sp); if (r2 && !r2.L.pz) await lgPrize(c, w, cid, pwk, sp, r2) }
+    } catch (_e) {}
     const L = await load(c.env, w.sid)
     const ctx = await dayCtx(c, w, L.st)
     const ck0 = L.st.rw && L.st.rw.ck
