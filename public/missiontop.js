@@ -62,7 +62,7 @@
     var h = '<div style="font-weight:900">🏅 活やく トップ3 ' + (r.final ? '（きまり！）' : '（いま）') + '</div>';
     h += top.map(function (t) {
       var bc = Number(t.coins) || 0, bs = Number(t.shards) || 0;   // MISSION_TOP_V4 ボーナスも 見せる
-      return '<div style="display:flex;justify-content:space-between;gap:6px;' + (t.me ? 'font-weight:900;color:#b45309' : '') + '"><span>' + MED[t.rank - 1] + ' ' + esc(t.name) + (t.me ? '（あなた）' : '') + '</span><span>' + t.n + (SUF[r.kind] || '問') + (bc ? ' ・🎁 +' + bc + 'コイン' + (bs ? '＋' + bs + 'かけら' : '') : '') + '</span></div>';
+      return '<div style="display:flex;justify-content:space-between;gap:6px;' + (t.me ? 'font-weight:900;color:#b45309' : '') + '"><span>' + MED[t.rank - 1] + ' ' + esc(t.name) + (t.me ? '（あなた）' : '') + '</span><span>' + t.n + (SUF[r.kind] || '問') + (bc || t.sup ? ' ・🎁 ' + (bc ? '+' + bc + 'コイン' : '') + (bs ? '＋' + bs + 'かけら' : '') + (t.sup ? '＋🌟スーパーレア券' : '') : '') + '</span></div>';
     }).join('');
     if (!r.final) h += '<div style="font-size:11px;color:#92400e;margin-top:2px">ミッションを 達成した しゅんかんの トップ3に ボーナス！</div>';
     var bo = r.bonus;

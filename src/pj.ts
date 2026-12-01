@@ -209,6 +209,19 @@ function tnName(sp: string, v: any) {
   return b === 'FC' || b === 'SC' ? b + a : a + b
 }
 
+// 🏅 MISSION_TOP_SUPER_V1 クラスミッションの トップ3に スーパーレア券を とどける（ほかの ファイルから よぶ）
+export async function pjPushGift(env: any, uid: string, gift: any): Promise<boolean> {
+  try {
+    await ensure(env)
+    for (let t = 0; t < 3; t++) {
+      const L = await load(env, uid)
+      if ((L.st.pg || []).some((x: any) => x && x.id === gift.id)) return true
+      L.st.pg = (L.st.pg || []).concat([gift]).slice(-20)
+      if (await save(env, uid, L.st, L.ver)) return true
+    }
+  } catch (_e) {}
+  return false
+}
 export function installPj(app: any, d: Deps) {
   // 練習試合が できるか（家庭学習の「学習日」＝朝8:30 区切り。先生の ためしモードは いつでも）
   async function practiceInfo(c: any, w: any, st: any, ctx: any) {

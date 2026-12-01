@@ -26,7 +26,7 @@ function defCarrySnapOk(mj: any): boolean {
 import { defStageEnemies, defStageDownIfLosing } from './def_stage'
 import { DEF_NOBU_ON, nobuSkin, nobuInfo } from './def_nobu'
 import { defReview } from './def_review'
-import { installPj } from './pj'   // __PJ_V1__ 先生PJ（野球・サッカー）
+import { installPj, pjPushGift } from './pj'   // __PJ_V1__ 先生PJ（野球・サッカー）
 // QRHUNT_V1 既存「ひみつのQR」の作り替え。中身は src/qrhunt.tsx に閉じている。
 import { registerQrHunt, qrHuntCard } from './qrhunt'
 // MINNA_FURI_V1 📋振り返り一覧（先生）＋📖みんなのふりかえり（子ども）。中身は src/minna.tsx に閉じている。
@@ -10661,6 +10661,8 @@ app.post('/api/teacher/class-mission', async (c) => {
   if (kind === 'correct' && bf.unit) { fi.unit = String(bf.unit).slice(0, 40); if (bf.unitName) fi.unitName = String(bf.unitName).slice(0, 40) }
   if (kind === 'catch' && bf.mname) fi.mname = String(bf.mname).slice(0, 30)
   if (kind === 'catch' && bf.mtype) fi.mtype = String(bf.mtype).slice(0, 16)
+  // 🏅 MISSION_TOP_CFG_V1（2026-12-01 先生の指示）トップ3の ボーナスを 先生が きめる（コイン・スーパーレア券）
+  const tcfg = mtCfgIn(body.top); if (tcfg) fi.top = tcfg
   const filtJ = Object.keys(fi).length ? JSON.stringify(fi) : null
   // ⏰ MISSION_RESERVE_V1（2026-11-15）開始の 予約。startAt は 日本時間 'YYYY-MM-DDTHH:MM'（なければ いますぐ）→ UTC で しまう
   let startAt: string | null = null
@@ -10682,6 +10684,23 @@ app.post('/api/teacher/class-mission', async (c) => {
   }
   try { await c.env.DB.prepare('UPDATE class_missions SET kind=?, filt=? WHERE id=?').bind(kind, filtJ, id).run() } catch (_e) {}
   return c.json({ ok: true, id, reserved: !!startAt, startAt })
+})
+
+// 🏅 MISSION_TOP_CFG_V1 教師: トップ3の ボーナスを あとから かえる（まだ きまって いない ミッションだけ）
+app.post('/api/teacher/class-mission/top', async (c) => {
+  const u = c.get('user')
+  if (!u || (u.role !== 'teacher' && u.role !== 'admin')) return jsonError(c, 403, 'forbidden')
+  const body = await c.req.json<any>().catch(() => null)
+  const id = String(body?.id || '')
+  const m: any = await c.env.DB.prepare('SELECT m.id, m.filt FROM class_missions m JOIN classes cl ON cl.id=m.class_id WHERE m.id=?' + (u.role === 'admin' ? '' : ' AND cl.teacher_id=?')).bind(...(u.role === 'admin' ? [id] : [id, u.id])).first()
+  if (!m) return jsonError(c, 404, 'not_found')
+  await ensureMissionTop(c.env)
+  const done: any = await c.env.DB.prepare('SELECT 1 AS x FROM class_mission_top WHERE mission_id=? LIMIT 1').bind(id).first()
+  if (done) return jsonError(c, 409, 'もう トップ3が きまって いるので かえられません')
+  let f: any = {}; try { f = m.filt ? JSON.parse(m.filt) : {} } catch (_e) {}
+  const t = mtCfgIn(body?.top); if (t) f.top = t; else delete f.top
+  await c.env.DB.prepare('UPDATE class_missions SET filt=? WHERE id=?').bind(Object.keys(f).length ? JSON.stringify(f) : null, id).run()
+  return c.json({ ok: true, top: t })
 })
 
 // 教師: クラスミッション一覧（進捗つき）
@@ -10845,6 +10864,21 @@ app.post('/api/student/class-mission/:id/claim', async (c) => {
 //   ・ボーナス（ミッションを 達成した ときだけ）：コイン 1位 50%・2位 30%・3位 20%（ミッションの ごほうびに たいして）／かけら 3・2・1（かけらの ごほうびが ある とき）
 //   ・きまるのは 達成した しゅんかん（V2）。きまったら class_mission_top に のこして かわらない
 const MT_RATE = [0.5, 0.3, 0.2], MT_SHARD = [3, 2, 1]
+// 🏅 MISSION_TOP_CFG_V1 先生が きめた トップ3の ボーナス { c:[1位,2位,3位 のコイン（null＝いつもの わりあい）], s:[スーパーレア券 true/false ×3] }
+function mtCfgIn(x: any): any {
+  if (!x || typeof x !== 'object') return null
+  const c = [0, 1, 2].map((i) => { const v = x.c && x.c[i]; if (v === null || v === undefined || v === '') return null; const n = Math.floor(Number(v)); return Number.isFinite(n) ? Math.max(0, Math.min(5000, n)) : null })
+  const sp = [0, 1, 2].map((i) => !!(x.s && x.s[i]))
+  if (c.every((v) => v === null) && !sp.some(Boolean)) return null
+  return { c, s: sp }
+}
+function mtCfgOf(m: any): any { try { const f = typeof m.filt === 'string' ? JSON.parse(m.filt) : (m.filt || {}); return (f && f.top) || null } catch (_e) { return null } }
+function mtCoins(m: any, rank: number): number {
+  const cf = mtCfgOf(m); const v = cf && cf.c ? cf.c[rank - 1] : null
+  if (v !== null && v !== undefined) return Number(v) || 0
+  return Math.round((Number(m.rewardCoins) || 0) * (MT_RATE[rank - 1] || 0) / 10) * 10
+}
+function mtSuper(m: any, rank: number): boolean { const cf = mtCfgOf(m); return !!(cf && cf.s && cf.s[rank - 1]) }
 const MK_SUBJ: any = { math: '算数', jp: '国語', soc: '社会', science: '理科', eng: '英語' }
 const MK_TYPE: any = { fire: 'ほのお', water: 'みず', grass: 'くさ', electric: 'でんき', ice: 'こおり', fighting: 'かくとう', poison: 'どく', ground: 'じめん', flying: 'ひこう', psychic: 'エスパー', bug: 'むし', rock: 'いわ', ghost: 'ゴースト', dragon: 'ドラゴン', dark: 'あく', steel: 'はがね', fairy: 'フェアリー', normal: 'ノーマル' }
 // 子どもに 見せる「何を あつめるか」（MISSION_KIND_V1）
@@ -10907,23 +10941,27 @@ async function missionTopOf(c: any, m: any) {
   void ended
   if (achieved && String(m.startAt || '') >= '2026-11-15') {   // まえの ミッションには さかのぼって 出さない
     for (const t of top) {
-      const coins = Math.round((Number(m.rewardCoins) || 0) * (MT_RATE[t.rank - 1] || 0) / 10) * 10
+      const coins = mtCoins(m, t.rank)
+      const sup = mtSuper(m, t.rank)
       const shards = (Number(m.rewardShards) || 0) > 0 ? (MT_SHARD[t.rank - 1] || 0) : 0
       let _ins = 0
       try { const rr: any = await c.env.DB.prepare('INSERT OR IGNORE INTO class_mission_top (mission_id, user_id, rank, n, coins, shards) VALUES (?,?,?,?,?,?)').bind(m.id, t.uid, t.rank, t.n, coins, shards).run(); _ins = Number(rr && rr.meta && rr.meta.changes) || 0 } catch (_e) {}
       // MISSION_TOP_V4 きまった ときに 1回だけ、本人へ メッセージ（🎁ごほうびから 受け取れる）
+      if (_ins && sup) {   // 🌟 スーパーレア券（先生PJの ごほうびに とどく）
+        try { await pjPushGift(c.env, t.uid, { id: 'mt' + String(m.id).slice(0, 12) + t.rank, t: 'super', why: 'special', note: 'クラスミッション ' + t.rank + '位' }) } catch (_e) {}
+      }
       if (_ins) {
         try {
           const mm: any = await c.env.DB.prepare('SELECT created_by, title FROM class_missions WHERE id=?').bind(m.id).first()
           if (mm && mm.created_by) await c.env.DB.prepare('INSERT INTO messages (id, class_id, sender_id, sender_role, recipient_id, body) VALUES (?,?,?,?,?,?)')
-            .bind(crypto.randomUUID(), m.classId, mm.created_by, 'teacher', t.uid, '🏅 クラスミッション「' + String(mm.title || '') + '」で 活やく トップ3の ' + t.rank + '位 に なったよ！\nボーナス +' + coins + 'コイン' + (shards ? '＋' + shards + 'かけら' : '') + ' を、上の「🎁 ごほうび」から 受け取ってね。').run()
+            .bind(crypto.randomUUID(), m.classId, mm.created_by, 'teacher', t.uid, '🏅 クラスミッション「' + String(mm.title || '') + '」で 活やく トップ3の ' + t.rank + '位 に なったよ！\nボーナス +' + coins + 'コイン' + (shards ? '＋' + shards + 'かけら' : '') + (sup ? '＋🌟スーパーレアスカウト券' : '') + ' を、上の「🎁 ごほうび」から 受け取ってね。').run()
         } catch (_e) {}
       }
       ;(t as any).coins = coins; (t as any).shards = shards; (t as any).claimed = false
     }
     return { final: true, top }
   }
-  return { final: false, top, preview: top.map((t: any) => ({ rank: t.rank, coins: Math.round((Number(m.rewardCoins) || 0) * (MT_RATE[t.rank - 1] || 0) / 10) * 10, shards: (Number(m.rewardShards) || 0) > 0 ? (MT_SHARD[t.rank - 1] || 0) : 0 })) }
+  return { final: false, top, preview: top.map((t: any) => ({ rank: t.rank, coins: mtCoins(m, t.rank), sup: mtSuper(m, t.rank), shards: (Number(m.rewardShards) || 0) > 0 ? (MT_SHARD[t.rank - 1] || 0) : 0 })) }
 }
 async function missionForClass(c: any, classId: string, id?: string) {
   const q = id ? 'SELECT id, class_id AS classId, title, goal_correct AS goalCorrect, reward_coins AS rewardCoins, reward_shards AS rewardShards, start_at AS startAt, end_at AS endAt, kind, filt FROM class_missions WHERE id=? AND class_id=? LIMIT 1'
@@ -10961,7 +10999,7 @@ app.get('/api/student/class-mission/top', async (c) => {
   return c.json({ ok: true, missionId: m.id, upcoming, kind: m.kind || 'correct', unitWord: missionUnitWord(m.kind, m.filt), final: !!t.final, preview: t.preview || null,
     top: (t.top || []).map((x: any) => ({ rank: x.rank, name: mtSafeName(pn[x.uid] || '', rn[x.lid], x.lid), n: x.n, me: x.uid === u.id,
       coins: t.final ? (Number(x.coins) || 0) : ((t.preview && t.preview[x.rank - 1]) ? t.preview[x.rank - 1].coins : 0),
-      shards: t.final ? (Number(x.shards) || 0) : ((t.preview && t.preview[x.rank - 1]) ? t.preview[x.rank - 1].shards : 0) })),   // MISSION_TOP_V4 だれに いくら
+      shards: t.final ? (Number(x.shards) || 0) : ((t.preview && t.preview[x.rank - 1]) ? t.preview[x.rank - 1].shards : 0), sup: mtSuper(m, x.rank) })),   // MISSION_TOP_V4 だれに いくら
     bonus: (t.final && meT) ? { rank: meT.rank, coins: meT.coins || 0, shards: meT.shards || 0, claimed: !!meT.claimed } : null })
 })
 app.post('/api/student/class-mission/:id/top-claim', async (c) => {
@@ -11592,7 +11630,7 @@ app.get('/', async (c) => {
       t = t.replace('</body>', '<script src="/weekref2.js?v=2"></script></body>')
       // 💬 HSCHAT_V1 阪神マンと はじめる家庭学習（対話で すすめる入口・タイマー・振り返り → いつもの提出）。中身は public/hschat.js。
       // ✍️ HSSIGN_V1 対話にサポーターのサイン（hschat.js v=2）／🗣 HSTALK_V1 受け止め・前の自分・もう一歩（hschat.js v=4）／▶ READY_V1 スタートの前に聞く（v=5）／💬 HSWEEKCHAT_V1 阪神マンとふりかえる（週の振り返りを対話で）。中身は public/hsweekchat.js。
-      t = t.replace('</body>', '<script src="/pjgift.js?v=6"></script><script src="/coinlog.js?v=1"></script><script src="/jpmap.js?v=1"></script><script src="/hsextra.js?v=1"></script><script src="/hscheck.js?v=4"></script><script src="/sakanobori.js?v=2"></script><script src="/hsredo.js?v=6"></script><script src="/hslate.js?v=1"></script><script src="/missiontop.js?v=5"></script><script src="/hsadvice.js?v=4"></script><script src="/chitosele.js?v=1"></script><script src="/manabi-nav.js?v=1"></script><script src="/hschat.js?v=15"></script><script src="/hsweekchat.js?v=2"></script></body>')
+      t = t.replace('</body>', '<script src="/pjgift.js?v=6"></script><script src="/coinlog.js?v=1"></script><script src="/jpmap.js?v=1"></script><script src="/hsextra.js?v=1"></script><script src="/hscheck.js?v=4"></script><script src="/sakanobori.js?v=2"></script><script src="/hsredo.js?v=6"></script><script src="/hslate.js?v=1"></script><script src="/missiontop.js?v=6"></script><script src="/hsadvice.js?v=4"></script><script src="/chitosele.js?v=1"></script><script src="/manabi-nav.js?v=1"></script><script src="/hschat.js?v=15"></script><script src="/hsweekchat.js?v=2"></script></body>')
       // 📮 TEISHUTSU_V1 提出状況のアドバイス（今週の家庭学習の一言・📮まだの提出物）。中身は public/teishutsu.js（hschat.js の対話の最初にも一言）。
       t = t.replace('</body>', '<script src="/teishutsu.js?v=1"></script></body>')
       // ===== hs-photo-submit-20260911 =====
@@ -13620,6 +13658,14 @@ app.get('/teacher', (c) => {
             <div class="flex gap-2">
               <div class="flex-1"><label class="text-xs font-bold text-gray-600">ごほうび：コイン</label><input id="cmCoins" type="number" value="500" min="0" class="w-full border p-2 rounded text-sm"/></div>
               <div class="flex-1"><label class="text-xs font-bold text-gray-600">ごほうび：かけら</label><input id="cmShards" type="number" value="5" min="0" class="w-full border p-2 rounded text-sm"/></div>
+            </div>
+            <div class="border border-amber-200 bg-amber-50 rounded p-2">
+              <div class="text-xs font-bold text-amber-800 mb-1">🏅 活やくトップ3のボーナス（ミッション達成のとき）<span class="font-normal text-gray-500">　コインが空なら いつもどおり（ごほうびの 50%・30%・20%）</span></div>
+              <div class="grid grid-cols-3 gap-2">
+                <div><label class="text-xs font-bold">🥇 1位 コイン</label><input id="cmTop1" type="number" min="0" placeholder="自動" class="w-full border p-1 rounded text-sm"/><label class="text-xs flex items-center gap-1 mt-1"><input type="checkbox" id="cmTopS1"/>🌟スーパーレア券</label></div>
+                <div><label class="text-xs font-bold">🥈 2位 コイン</label><input id="cmTop2" type="number" min="0" placeholder="自動" class="w-full border p-1 rounded text-sm"/><label class="text-xs flex items-center gap-1 mt-1"><input type="checkbox" id="cmTopS2"/>🌟スーパーレア券</label></div>
+                <div><label class="text-xs font-bold">🥉 3位 コイン</label><input id="cmTop3" type="number" min="0" placeholder="自動" class="w-full border p-1 rounded text-sm"/><label class="text-xs flex items-center gap-1 mt-1"><input type="checkbox" id="cmTopS3"/>🌟スーパーレア券</label></div>
+              </div>
             </div>
             <button onclick="sendClassMission()" class="bg-purple-600 hover:bg-purple-700 text-white rounded px-4 py-2 font-bold text-sm">🎯 ミッション開始（予約）</button>
             <p id="cmMsg" class="text-sm"></p>
@@ -18313,6 +18359,7 @@ function _faKarteGraphs(d){
               + '<div class="text-xs text-slate-600 mb-1">'+cmKindText(m)+'：<b>'+m.progress+'</b> / '+m.goalCorrect+'（'+pct+'%）</div>'
               + '<div class="w-full bg-slate-200 rounded-full h-3 overflow-hidden"><div class="h-3 '+(m.achieved?'bg-green-500':'bg-purple-500')+'" style="width:'+pct+'%"></div></div>'
               + '<div class="text-xs text-slate-500 mt-1">ごほうび: 💰'+m.rewardCoins+'コイン / 🔹'+m.rewardShards+'かけら'+(m.endAt?' ・締切 '+escH(String(m.endAt).slice(0,10)):'')+'</div>'
+              + '<div class="text-xs text-amber-800 mt-1">🏅 トップ3ボーナス：' + cmTopText(m) + ((m.top && m.top.final) ? '' : ' <button class="underline text-amber-700" onclick="cmEditTop(&#39;'+escH(m.id)+'&#39;)">かえる</button>') + '</div>'
               + ((m.top && m.top.list && m.top.list.length) ? '<div class="text-xs mt-1 bg-amber-50 border border-amber-200 rounded px-2 py-1">🏅 活やく トップ3' + (m.top.final ? '（きまり）' : '（いま）') + '：' + m.top.list.map(function(t){ return ['🥇','🥈','🥉'][t.rank-1] + escH(t.name) + ' ' + t.n + '問' + (t.coins ? '（+' + t.coins + '）' : '') + (t.claimed ? '✅' : ''); }).join('　') + '</div>' : '');   // MISSION_TOP_V1
             wrap.appendChild(card);
           }
@@ -18342,6 +18389,19 @@ function _faKarteGraphs(d){
         else if (k === 'catch') sub.innerHTML = '<input id="cmMname" type="text" placeholder="キャラ名（任意・アプリの 名前の まま）" class="border p-2 rounded text-sm flex-1"/><select id="cmMtype" class="border p-2 rounded text-sm bg-white"><option value="">タイプ（任意）</option>' + CM_TYPES.map(function(t){ return '<option value="' + t[0] + '">' + t[1] + '</option>'; }).join('') + '</select>';
         else sub.innerHTML = '';
       }
+      /* 🏅 MISSION_TOP_CFG_V1 トップ3の ボーナス */
+      function cmTopRead(){ var g=function(id){ var e=document.getElementById(id); return e ? e : {}; }; return { c:[1,2,3].map(function(i){ var v=String(g('cmTop'+i).value||'').trim(); return v===''?null:Math.max(0,parseInt(v)||0); }), s:[1,2,3].map(function(i){ return !!g('cmTopS'+i).checked; }) }; }
+      function cmTopText(m){ var f={}; try{ f = typeof m.filt==='string' ? JSON.parse(m.filt) : (m.filt||{}); }catch(e){} var t=f&&f.top; var auto=[0.5,0.3,0.2]; return [0,1,2].map(function(i){ var c=(t&&t.c&&t.c[i]!=null)?t.c[i]:Math.round((Number(m.rewardCoins)||0)*auto[i]/10)*10; return ['🥇','🥈','🥉'][i]+c+'コイン'+((t&&t.s&&t.s[i])?'＋🌟券':''); }).join(' '); }
+      async function cmEditTop(id, cur){
+        var c = prompt('🏅 1位・2位・3位 の ボーナスコインを カンマで 入れてください\\n（空にすると いつもどおり 50%・30%・20%）\\n例：300,200,100', cur||'');
+        if (c === null) return;
+        var s = prompt('🌟 スーパーレアスカウト券を あげる 順位を 入れてください（なしは 空）\\n例：1　または　1,2,3', '');
+        if (s === null) return;
+        var cs = String(c).trim() ? String(c).split(/[,、，\\s]+/).map(function(x){ return x===''?null:Math.max(0,parseInt(x)||0); }) : [null,null,null];
+        var ss = [1,2,3].map(function(r){ return String(s).split(/[,、，\\s]+/).indexOf(String(r)) >= 0; });
+        try { await api('/api/teacher/class-mission/top',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({id:id,top:{c:[cs[0],cs[1],cs[2]].map(function(x){return x===undefined?null:x;}),s:ss}})}); loadClassMissions(); }
+        catch(e){ alert('かえられませんでした：' + (e && e.message ? e.message : e)); }
+      }
       async function sendClassMission(){
         var msg = document.getElementById('cmMsg');
         msg.textContent=''; msg.className='text-sm';
@@ -18368,7 +18428,7 @@ function _faKarteGraphs(d){
           if (_k === 'correct_subj') { _f.subj = document.getElementById('cmSubj').value; _k = 'correct'; }
           else if (_k === 'correct_unit') { var _us = document.getElementById('cmUnit'); _f.unit = _us.value; _f.unitName = _us.selectedOptions[0] ? _us.selectedOptions[0].getAttribute('data-name') : ''; _k = 'correct'; if (!_f.unit) { msg.textContent='単元を えらんでください'; msg.className='text-sm text-red-600'; return; } }
           else if (_k === 'catch') { _f.mname = (document.getElementById('cmMname').value || '').trim(); _f.mtype = document.getElementById('cmMtype').value; }
-          await api('/api/teacher/class-mission',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({kind:_k,filt:_f,classId:classId,title:title,goalCorrect:goal,rewardCoins:coins,rewardShards:shards,endAt:endAt,startAt:startAt})});
+          await api('/api/teacher/class-mission',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({kind:_k,filt:_f,classId:classId,title:title,goalCorrect:goal,rewardCoins:coins,rewardShards:shards,endAt:endAt,startAt:startAt,top:cmTopRead()})});
           msg.textContent= startAt && cmFuture(new Date(Date.parse(startAt+':00+09:00')).toISOString().slice(0,19).replace('T',' ')) ? '⏰ '+cmJst(new Date(Date.parse(startAt+':00+09:00')).toISOString().slice(0,19).replace('T',' '))+' に 始まるように 予約しました！' : 'ミッションを開始しました！';
           var _cs=document.getElementById('cmStart'); if(_cs) _cs.value=''; msg.className='text-sm text-green-700';
           document.getElementById('cmTitle').value='';
