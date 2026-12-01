@@ -12,7 +12,7 @@ function clamp(v,min,max){ return Math.max(min, Math.min(max, v)); }
 var MONSTERS = window.MONSTERS || [];
 window.MONSTERS = MONSTERS;
 </script>
-<script src="/mon/list.js?v=1709"></script>
+<script src="/mon/list.js?v=1711"></script>
 <script src="/mon/shiny.js"></script>
 <script>/* MON_IMG_V1 キャラの絵の受け皿。絵があれば絵、無ければ絵文字。 */
 (function(){
@@ -10528,6 +10528,29 @@ MONSTERS.push({
     ],
     desc: 'ギザギザの 歯の 口から まっかな ほのおを はく ドラゴン。1年の かんじの 森で 5回 続けて 勝った 強い 人の 前にだけ あらわれる。長い しっぽで かんじを 書くらしい。'
 });
+// === HONE_V1 ホネドラゴン（1710）→ Lv40で ホネゴヅラ（1711）。クラスの子が かいた 絵。入手: 1年「かんじ」の野生（奥地・最深部）===
+MONSTERS.push({
+    id: 1710, name: 'ホネドラゴン', sprite: '🦴',
+    hp: 170, atk: 50, def: 44, spd: 50, buff: 'defense', elementType: 'dragon',
+    stage: 1, evoLevel: 40, nextId: 1711, gacha: false, artBy: null,
+    skills: [
+        { name: 'ホネかみつき', type: 'normal', pow: 14, acc: 0.97, element: 'dragon', desc: '' },
+        { name: 'トゲトゲせなか', type: 'heavy', pow: 27, acc: 0.8, element: 'dragon', desc: '' },
+        { name: 'ホネのよろい', type: 'unique', pow: 0, acc: 1.0, effect: 'buff_def', desc: '守りを 上げる' }
+    ],
+    desc: '体じゅうが ホネで できた ドラゴン。せなかの トゲトゲは ぜんぶ ホネ。かんじの 森の おくで 「とめ・はね・はらい」の 練習を しているらしい。'
+});
+MONSTERS.push({
+    id: 1711, name: 'ホネゴヅラ', sprite: '💀',
+    hp: 330, atk: 88, def: 70, spd: 46, buff: 'attack', elementType: 'dragon',
+    stage: 2, evoLevel: null, nextId: null, gacha: false, artBy: null,
+    skills: [
+        { name: 'ホネクロー', type: 'normal', pow: 17, acc: 0.96, element: 'dragon', desc: '' },
+        { name: 'みどりのホネビーム', type: 'heavy', pow: 36, acc: 0.72, element: 'dragon', desc: '' },
+        { name: 'ホネゴヅラの さけび', type: 'unique', pow: 20, acc: 0.9, effect: 'aoe', element: 'dragon', desc: '全体攻撃' }
+    ],
+    desc: 'ホネドラゴンが 2本足で 立ち上がり、大きく 進化した すがた。せなかの みどりの こうらに 力を ためて、ホネビームを うつ。'
+});
 // === /NEWCHARS_V1 ===
 
 // 野生出現テーブル（地方→エリア→深さ）
@@ -10555,7 +10578,7 @@ const WILD_AREA_POOLS = {
     // === 小1 ===
     'm1-add-cy':  { 1: [NW(5), NW(6)],         2: [NW(0), NW(28)],          3: [NW(31), NW(30)] },
     'm1-sub-bo':  { 1: [NW(3), NW(27)],        2: [NW(4), NW(29)],          3: [NW(8), NW(32)] },
-    'j1-kanji':   { 1: [NW(14), NW(16)],       2: [NW(15), NW(17)],         3: [NW(18), NW(36)] },
+    'j1-kanji':   { 1: [NW(14), NW(16)],       2: [NW(15), NW(17), 1710],   3: [NW(18), NW(36), 1710] },   // HONE_V1
 
     // === 小2 ===
     'm2-add2':    { 1: [NW(0), NW(3)],         2: [NW(1), NW(4)],           3: [NW(2), NW(10)] },
