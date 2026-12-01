@@ -44079,6 +44079,8 @@ function hsEnsureSessionForToday(){
   const dayKey = hsGetDayKey830(new Date());
   const sess = hsGetSession();
   if (sess && sess.dayKey === dayKey) return sess;
+  // HSLATE_V1（2026-12-01 先生の指示）家で タイマーを 回したのに 出しわすれた 前の日の シートは とっておく（あとで おくれて 出せる）
+  try { if (sess && sess.dayKey < dayKey && sess.started && !hsHasLogForDay(hsLogs(), sess.dayKey)) { const _p = player.homeStudy.lateSession; if (!_p || _p.dayKey < sess.dayKey) player.homeStudy.lateSession = JSON.parse(JSON.stringify(sess)); } } catch (_e) {}
 
   // 既に提出済みならセッションは不要
   const logs = hsLogs();
@@ -44509,6 +44511,7 @@ function hsStartStudy(){
     sess.elapsedMs = 0;
     sess.paused = false;
     sess.startTs = Date.now();
+    sess.firstStartTs = sess.startTs;   // HSLATE_V1 はじめた 時刻（学校で はじめたかを 見る）
     sess.unlocked = false;
     // やった時間（分）は手入力
     sess.minutesManual = "";
