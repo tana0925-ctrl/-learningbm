@@ -629,7 +629,7 @@
     act(function (s, c) {
       if (c.step !== 'ready' || !c.goalMin) return;
       say(c, 'm', SAY.readyBtn);
-      if (schoolNow()) { say(c, 'b', '🏫 いまは 学校の 時間やで！ 家庭学習の タイマーは おうちに 帰ってから スタートしよな。計画は のこしとくで！'); return; }   // HSHONEST_V1
+      if (schoolNow()) { say(c, 'b', '🏫 いまは 学校の 時間やで！ 家庭学習の タイマーは おうちに 帰ってから スタートしよな。計画は のこしとくで！' + ((window.HSLATE && window.HSLATE.missing && window.HSLATE.missing().length) ? '\n📮 前の日の 分なら、家庭学習の 画面の「おくれて 出す」から 出せるで（ごほうびは 半分）。' : '')); return; }   // HSHONEST_V1
       s.todo = c.todoText || s.todo; s.why = c.whyText || s.why; s.aim = buildAim(c.goalMin);
       saveSess(s);
       call('hsStartStudy');

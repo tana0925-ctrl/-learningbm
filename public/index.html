@@ -44491,7 +44491,7 @@ function hsStartStudy(){
     hsEnsureState();
     const logs = hsLogs();
     const dayKey = hsGetDayKey830(new Date());
-    if (!hsIsRestDay(dayKey) && hsIsSchoolTimeNow() && !window.__VIEWAS_ON__) { alert('🏫 いまは 学校の 時間だよ。\n家庭学習の タイマーは おうちに 帰ってから スタートしてね。'); return; }   // HSHONEST_V1
+    if (!hsIsRestDay(dayKey) && hsIsSchoolTimeNow() && !window.__VIEWAS_ON__) { alert('🏫 いまは 学校の 時間だよ。\n家庭学習の タイマーは おうちに 帰ってから スタートしてね。\n※ 前の日の 分なら「📮 おくれて 出す」から 出せるよ（ごほうびは 半分）'); return; }   // HSHONEST_V1
     if (hsHasLogForDay(logs, dayKey)){
       hsRender();
       return;
@@ -45682,7 +45682,7 @@ async function hsSubmitAndExport(){
     let minutes = Math.max(0, (parseInt((minEl && minEl.value) ? minEl.value : (sess.minutesManual||sess.minutes||"0"), 10) || 0));
     // HSFAIL_V1 タイマーを 回していない（または 止まって しまった）ときも、やった時間を たしかめて 出せる
     // HSHONEST_V1（2026-11-12 先生の指示）学校の 時間（平日 8:30〜15:15）には 出せない／タイマーなしでは 出せない／はかった 時間より 長くは 出せない
-    if (!hsIsRestDay(dayKey) && hsIsSchoolTimeNow()) { _hsStop('school_time', '🏫 いまは 学校の 時間だよ。\n家庭学習は おうちで やって、帰ってから 出そうね。'); return; }
+    if (!hsIsRestDay(dayKey) && hsIsSchoolTimeNow()) { _hsStop('school_time', '🏫 いまは 学校の 時間だよ。\n家庭学習は おうちで やって、帰ってから 出そうね。\n※ 前の日の 分なら「📮 おくれて 出す」から 出せるよ（ごほうびは 半分）'); return; }
     if (!sess.started) { _hsStop('not_started', '⏱ タイマーが まだ 動いていないよ。\n「スタート」を おして はかってから 出してね。\n（はかった 時間が「やった時間」に なるよ）'); return; }
     if (sess.started) {
       const _elMin = Math.floor(hsGetElapsedMs(sess) / 60000);
