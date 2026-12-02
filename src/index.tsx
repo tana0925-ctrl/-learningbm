@@ -7127,7 +7127,7 @@ app.post('/api/teacher/homework/:id/return', async (c) => {
   //     戻すと同じごほうびを二重に受け取れてしまう。
   const editOnly = (body && body.editOnly === true)
   // ZURU_CHECK_V1 AIの「【ずる？】…」の 行は 先生だけの メモ。子どもに 届く 文からは かならず 消す
-  const comment = String(body.comment || '').split('\n').filter((l: string) => !/^\s*[【\[]\s*(ずる|ZURU)/i.test(l)).join('\n').trim().slice(0, 500)
+  const comment = String(body.comment || '').split('\n').filter((l: string) => !/^\s*[【\[]\s*(ずる|ZURU|書きなおし|書き直し)/i.test(l)).join('\n').trim().slice(0, 500)
   // ↩ HW_REJECT_V1（2026-11-12 先生の指示）差し戻し：ずる など。出していない のと 同じ あつかい。
   //   ・返却あつかい（returned_at）に して 一覧から 消すが、rejected_at を つける
   //   ・ごほうびなし（先生ボーナスに 入らない／reward_claimed=1 で 受け取りも とめる）
@@ -18898,8 +18898,8 @@ function _faKarteGraphs(d){
     })();
     </script>
     <script src="/drillpark.js?v=1"></script>
-    <script src="/teacher-ai.js?v=37"></script>
-    <script src="/teibako.js?v=11"></script><!-- MINNA_FURI_V1 📋振り返り一覧 -->
+    <script src="/teacher-ai.js?v=38"></script>
+    <script src="/teibako.js?v=12"></script><!-- MINNA_FURI_V1 📋振り返り一覧 -->
     <script src="/ai-flow.js?v=1"></script><!-- AIFLOW_V1 🧵 先週までの流れ -->
     <script src="/portfolio.js?v=15"></script><!-- PORTFOLIO_V1 📸 成果物 -->
     <script src="/karte-shinbun.js?v=19"></script><!-- SHINBUN_V1 📰 道しるべ新聞（karte-michi より前に） -->

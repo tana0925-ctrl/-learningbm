@@ -1236,7 +1236,7 @@ ${n}`,500)});D.use("/api/*",Gc({origin:e=>e?e.endsWith(".pages.dev")||e==="http:
     JOIN classes cl ON cl.id = cm.class_id AND cl.teacher_id = ?
     WHERE hs.id = ? LIMIT 1
   `).bind(t.id,n).first())return _(e,404,"not_found");const r=s&&s.editOnly===!0,i=String(s.comment||"").split(`
-`).filter(o=>!/^\s*[【\[]\s*(ずる|ZURU)/i.test(o)).join(`
+`).filter(o=>!/^\s*[【\[]\s*(ずる|ZURU|書きなおし|書き直し)/i.test(o)).join(`
 `).trim().slice(0,500);if(s&&s.reject===!0){const o=await e.env.DB.prepare("SELECT user_id, day_key, returned_at, reward_claimed FROM homework_submissions WHERE id=? LIMIT 1").bind(n).first();if(!o)return _(e,404,"not_found");if(o.returned_at&&Number(o.reward_claimed))return _(e,400,"already_claimed");try{await e.env.DB.prepare("ALTER TABLE homework_submissions ADD COLUMN rejected_at INTEGER").run()}catch{}const l=Date.now();await e.env.DB.prepare("UPDATE homework_submissions SET teacher_id=?, teacher_comment=?, returned_at=COALESCE(returned_at, ?), rejected_at=?, reward_claimed=1 WHERE id=?").bind(t.id,i,l,l,n).run();try{const c=await e.env.DB.prepare("SELECT class_id FROM class_members WHERE user_id=? LIMIT 1").bind(o.user_id).first();if(c!=null&&c.class_id){const u=String(o.day_key||"").slice(5).replace("-","/").replace(/^0/,"").replace("/0","/");await e.env.DB.prepare("INSERT INTO messages (id, class_id, sender_id, sender_role, recipient_id, body) VALUES (?,?,?,?,?,?)").bind(crypto.randomUUID(),c.class_id,t.id,"teacher",o.user_id,"↩ "+u+` の 家庭学習、もう一回 チャレンジしてみよう！
 家庭学習の 画面の「↩ やり直す」から、おうちで やり直せるよ（1週間 いない）。`+(i?`
 
@@ -9727,8 +9727,8 @@ function _faKarteGraphs(d){
     })();
     <\/script>
     <script src="/drillpark.js?v=1"><\/script>
-    <script src="/teacher-ai.js?v=37"><\/script>
-    <script src="/teibako.js?v=11"><\/script><!-- MINNA_FURI_V1 📋振り返り一覧 -->
+    <script src="/teacher-ai.js?v=38"><\/script>
+    <script src="/teibako.js?v=12"><\/script><!-- MINNA_FURI_V1 📋振り返り一覧 -->
     <script src="/ai-flow.js?v=1"><\/script><!-- AIFLOW_V1 🧵 先週までの流れ -->
     <script src="/portfolio.js?v=15"><\/script><!-- PORTFOLIO_V1 📸 成果物 -->
     <script src="/karte-shinbun.js?v=19"><\/script><!-- SHINBUN_V1 📰 道しるべ新聞（karte-michi より前に） -->
