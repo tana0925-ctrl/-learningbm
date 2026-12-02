@@ -1067,7 +1067,7 @@ function lite3D(w) {
   function finalHtml(d) {
     var f = d && d.final; if (!f) return ''; var L = d.league;
     var h = '<div class="lgday" style="border:2px solid #f59e0b;border-radius:12px;padding:8px;margin-top:8px;background:#fffbeb"><b>🏆 決勝戦' + (f.day ? '　' + dlab(f.day) + ' ' + f.t : '') + '</b>';
-    if (f.pending) return h + '<div class="note">リーグが ぜんぶ おわったら、各グループの 1位（CPUは のぞく）どうしで たたかうよ。優勝すると <b>+' + f.prize + 'コイン</b>、同じ グループの みんなにも <b>+' + f.gp + '</b>！</div></div>';
+    if (f.pending) return h + '<div class="note">リーグが ぜんぶ おわったら、各グループの 1位どうしで たたかうよ。優勝すると <b>+' + f.prize + 'コイン</b>、同じ グループの みんなにも <b>+' + f.gp + '</b>！</div></div>';
     var sc = f.res ? '<b class="lgs">' + f.res[0] + ' - ' + f.res[1] + '</b>' : f.done ? '<span class="note">けっか けいさん中…</span>' : '<span class="note">' + f.t + ' から</span>';
     var watch = f.done && f.res && f.day === d.today ? '<button class="btn sm" data-watch="final">▶ 見る</button>' : '';
     h += '<div class="row lgm' + (f.me >= 0 ? ' mine' : '') + '"><div class="nm"><b>' + esc(f.a) + ' <span class="note">vs</span> ' + esc(f.b) + '</b><div class="note">グループ' + (f.ga + 1) + 'の 1位 ／ グループ' + (f.gb + 1) + 'の 1位</div></div>' + sc + watch + '</div>';
