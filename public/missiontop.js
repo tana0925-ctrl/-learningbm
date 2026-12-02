@@ -17,7 +17,7 @@
       var par = el.parentNode; if (!par || par.__mtk === r.kind + (r.unitWord || '') + (r.myAcc ? r.myAcc.t + ':' + r.myAcc.p : '')) return;
       var v = el.textContent;
       if (r.kind === 'streak') par.innerHTML = '🔥 クラスの いちばん 連勝 <span class="font-black" id="cmProgressText">' + v + '</span> 連勝';
-      else if (r.kind === 'acc') par.innerHTML = '🎯 ' + esc(r.unitWord || '') + '：<span class="font-black" id="cmProgressText">' + v + '</span> 人' + (r.myAcc ? '<div style="font-size:12px;margin-top:2px">きみ：' + r.myAcc.t + '問 といて 正解率 <b>' + r.myAcc.p + '%</b>' + (r.myAcc.t < r.myAcc.needN ? '（あと ' + (r.myAcc.needN - r.myAcc.t) + '問）' : r.myAcc.p >= r.myAcc.needP ? ' ✅ たっせい！' : '（' + r.myAcc.needP + '% を めざそう）') + '</div>' : '');   // MISSION_ACC_V1
+      else if (r.kind === 'acc') par.innerHTML = '🎯 ' + esc(r.unitWord || '') + '<span id="cmProgressText" style="display:none">' + v + '</span>' + (r.myAcc ? '<div style="font-size:12px;margin-top:2px">きみ：' + r.myAcc.t + '問 といて 正解率 <b>' + r.myAcc.p + '%</b>' + (r.myAcc.t < r.myAcc.needN ? '（ベスト3に 入るには あと ' + (r.myAcc.needN - r.myAcc.t) + '問）' : '') + (r.myAcc.t >= r.myAcc.needN && r.myAcc.p >= r.myAcc.needP ? ' ✅ 参加賞 たっせい！' : '（' + r.myAcc.needN + '問・' + r.myAcc.needP + '% で 参加賞）') + '</div>' : '');   // MISSION_ACC_V1/V2
       else if (r.kind === 'correct' && !/の 正解数$/.test(r.unitWord || '')) par.innerHTML = 'クラス全員で <span class="font-black" id="cmProgressText">' + v + '</span> 問正解';
       else par.innerHTML = 'クラス全員の ' + esc(r.unitWord || '') + '：<span class="font-black" id="cmProgressText">' + v + '</span>';
       par.__mtk = r.kind + (r.unitWord || '') + (r.myAcc ? r.myAcc.t + ':' + r.myAcc.p : '');
@@ -150,10 +150,10 @@
       if (document.getElementById('cmStartNote')) return;
       var d = document.createElement('div'); d.id = 'cmStartNote';
       d.style.cssText = 'position:fixed;left:50%;top:84px;transform:translateX(-50%);z-index:9990;width:min(560px,calc(100vw - 24px));background:#faf5ff;border:3px solid #9333ea;border-radius:18px;box-shadow:0 10px 30px rgba(0,0,0,.25);padding:12px 14px;font-size:16px;line-height:1.6;color:#3b0764';
-      var goalW = (m.kind === 'acc') ? ('みんなで ' + m.goalCorrect + '人 たっせい') : (m.kind === 'streak') ? ('だれかが ' + m.goalCorrect + '連勝') : ('みんなで ' + m.goalCorrect + (m.kind === 'catch' ? 'ひき' : m.kind === 'wildwin' ? '勝' : '問'));
+      var goalW = (m.kind === 'acc') ? ('締切の ベスト3を きそおう！ ' + ((m.myAcc && m.myAcc.needN) || '') + '問 以上・' + ((m.myAcc && m.myAcc.needP) || '') + '% 以上で 参加賞') : (m.kind === 'streak') ? ('だれかが ' + m.goalCorrect + '連勝') : ('みんなで ' + m.goalCorrect + (m.kind === 'catch' ? 'ひき' : m.kind === 'wildwin' ? '勝' : '問'));
       d.innerHTML = '<div style="font-weight:900;font-size:18px">🎯 新しい クラスミッションが はじまったで！</div>'
         + '<div style="font-weight:900;margin-top:4px">「' + esc(m.title || 'クラスミッション') + '」</div>'
-        + '<div>' + esc(m.unitWord || '正解数') + 'で ' + esc(goalW) + '！' + (m.endAt ? '（' + esc(jst(String(m.endAt).replace(' 23:59:59', ' 14:59:59')).replace(/ ?\d+:\d+$/, '')) + 'まで）' : '') + '</div>'
+        + '<div>' + (m.kind === 'acc' ? esc(m.unitWord || '') + '：' + esc(goalW) : esc(m.unitWord || '正解数') + 'で ' + esc(goalW) + '！') + (m.endAt ? '（' + esc(jst(String(m.endAt).replace(' 23:59:59', ' 14:59:59')).replace(/ ?\d+:\d+$/, '')) + 'まで）' : '') + '</div>'
         + '<div>ごほうび：💰' + (m.rewardCoins || 0) + 'コイン' + (m.rewardShards ? '＋' + m.rewardShards + 'かけら' : '') + '（自分も 参加した人）／ 🏅 活やく トップ3には ボーナス！</div>'
         + '<div style="display:flex;gap:8px;margin-top:8px"><button type="button" id="cmSnGo" style="flex:1;background:#9333ea;color:#fff;border:0;border-radius:12px;padding:10px;font-weight:900;font-size:16px;cursor:pointer">📊 くわしく 見る</button><button type="button" id="cmSnX" style="background:#fff;border:2px solid #d8b4fe;border-radius:12px;padding:10px 14px;font-weight:800;cursor:pointer">とじる</button></div>';
       document.body.appendChild(d);

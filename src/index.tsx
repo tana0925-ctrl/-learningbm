@@ -10652,7 +10652,9 @@ app.post('/api/teacher/class-mission', async (c) => {
   if (!u || (u.role !== 'teacher' && u.role !== 'admin')) return jsonError(c, 403, 'forbidden')
   const body = await c.req.json<any>().catch(() => null)
   if (!body?.classId) return jsonError(c, 400, 'classId required')
-  const goalCorrect = Math.max(1, Number(body.goalCorrect) || 0)
+  // MISSION_ACC_V2（12/2 先生）正解率チャレンジは「締切の ベスト3」。クラスの 目標は つかわない（999）。締切は ひっす
+  if (String(body.kind || '') === 'acc' && !body.endAt) return jsonError(c, 400, '正解率チャレンジは 締切を 入れてください')
+  const goalCorrect = String(body.kind || '') === 'acc' ? 999 : Math.max(1, Number(body.goalCorrect) || 0)
   const cls = u.role === 'admin'
     ? await c.env.DB.prepare('SELECT id FROM classes WHERE id=? LIMIT 1').bind(body.classId).first<any>()
     : await c.env.DB.prepare('SELECT id FROM classes WHERE id=? AND teacher_id=?').bind(body.classId, u.id).first<any>()
@@ -10807,6 +10809,10 @@ app.get('/api/student/class-mission', async (c) => {
       _myAcc = { t, k, p: t ? Math.floor(k * 100 / t) : 0, needN: a.n, needP: a.p }
     }
   } catch (_e) {}
+  if (m.kind === 'acc' && _myAcc) {   // MISSION_ACC_V2 カード：自分の 正解率 ／ めざす %。参加賞は 自分が たっせい したら 受け取れる
+    const ok = _myAcc.t >= _myAcc.needN && _myAcc.p >= _myAcc.needP
+    return c.json({ ok: true, mission: { ...m, goalCorrect: _myAcc.needP, mine: _mine, need: _need, myAcc: _myAcc, filt: m.filt ? JSON.parse(String(m.filt)) : null, unitWord: missionUnitWord(m.kind, m.filt), progress: _myAcc.t >= _myAcc.needN ? _myAcc.p : 0, achieved: ok, claimed: !!claimed }, qrHunt: _qrCard })
+  }
   return c.json({ ok: true, mission: { ...m, mine: _mine, need: _need, myAcc: _myAcc, filt: m.filt ? JSON.parse(String(m.filt)) : null, unitWord: missionUnitWord(m.kind, m.filt), progress, achieved: progress >= m.goalCorrect, claimed: !!claimed }, qrHunt: _qrCard })
 })
 
@@ -10828,10 +10834,18 @@ app.post('/api/student/class-mission/:id/claim', async (c) => {
   }
   if (!member) return jsonError(c, 403, 'not_class_member')
   if (Date.parse(String(m.start_at).replace(' ', 'T') + 'Z') > Date.now()) return jsonError(c, 400, 'not_started')
+  const _spC = await missionSpec(c, missionId)
+  if (_spC.kind === 'acc') {   // MISSION_ACC_V2 参加賞：自分が ○問 以上 といて ○% 以上
+    const a = accCfg(_spC), q = missionSrc(_spC, m.class_id, m.start_at, m.end_at)
+    const r: any = await c.env.DB.prepare('SELECT COUNT(*) AS t, SUM(lr.is_correct) AS k ' + q.w + ' AND lr.user_id = ?').bind(...q.b, u.id).first()
+    const t = Number(r && r.t) || 0, k = Number(r && r.k) || 0
+    if (u.role === 'student' && !(t >= a.n && k * 100 >= a.p * t)) return jsonError(c, 400, 'not_achieved')
+  } else {
   const progress = await countMissionProgress(c, m.class_id, m.start_at, m.end_at, m.id, m.goal_correct)
   if (progress < m.goal_correct) return jsonError(c, 400, 'not_achieved')
+  }
   // MISSION_NEED_V1（2026-11-18 先生の指示）1問も 参加していない子は もらえない（正解なら 10問、ほかは 1回）
-  if (u.role === 'student') {
+  if (u.role === 'student' && _spC.kind !== 'acc') {
     const mine = await missionMine(c, m.class_id, m.start_at, m.end_at, missionId, u.id)
     const need = await missionNeed(c, missionId)
     if (mine < need) return c.json({ ok: false, error: 'need_more', mine, need }, 400)
@@ -10904,7 +10918,7 @@ function missionUnitWord(kind: any, filt: any): string {
   if (kind === 'catch') return (f.mname ? '「' + f.mname + '」を ' : f.mtype ? (MK_TYPE[f.mtype] || f.mtype) + 'タイプを ' : 'キャラを ') + 'つかまえた 数'
   if (kind === 'wildwin') return '野生バトルで 勝った 数'
   if (kind === 'streak') return 'クラスの だれかの 野生バトル 連勝数（いちばん 多い 人）'
-  if (kind === 'acc') { const a = accCfg({ filt: f }); return (f.unitName ? '「' + f.unitName + '」で ' : f.subj ? (MK_SUBJ[f.subj] || f.subj) + 'で ' : '') + a.n + '問 以上 といて 正解率 ' + a.p + '% 以上の 人数' }
+  if (kind === 'acc') { const a = accCfg({ filt: f }); return (f.unitName ? '「' + f.unitName + '」の ' : f.subj ? (MK_SUBJ[f.subj] || f.subj) + 'の ' : '') + '正解率（' + a.n + '問 以上 といた 人の ベスト3）' }
   return (f.unitName ? '「' + f.unitName + '」の ' : f.subj ? (MK_SUBJ[f.subj] || f.subj) + 'の ' : '') + '正解数'
 }
 app.post('/api/student/mission-event', async (c) => {
@@ -10933,7 +10947,7 @@ async function missionTopLive(c: any, classId: string, startAt: string, endAt: s
   const w = q.w.replace('WHERE', `JOIN users u ON u.id = ${q.uid} AND u.role = 'student' WHERE`)
   if (q.acc) {   // MISSION_ACC_V1 ○問 以上 といた 人の 中で、正解率が 高い 順（同じなら たくさん といた 人）。n は 正解率（%）
     const a = accCfg(sp0)
-    const r2: any = await c.env.DB.prepare(`SELECT ${q.uid} AS uid, u.name AS name, u.login_id AS lid, COUNT(*) AS t, SUM(lr.is_correct) AS k, MIN(${q.at}) AS f ` + w + ` GROUP BY ${q.uid} HAVING t >= ? ORDER BY (k * 1.0 / t) DESC, t DESC, f ASC LIMIT 3`).bind(...q.b, a.n).all()
+    const r2: any = await c.env.DB.prepare(`SELECT ${q.uid} AS uid, u.name AS name, u.login_id AS lid, COUNT(*) AS t, SUM(lr.is_correct) AS k, MIN(${q.at}) AS f ` + w + ` GROUP BY ${q.uid} HAVING t >= ? ORDER BY (k * 1.0 / t) DESC, t DESC, MAX(${q.at}) ASC LIMIT 3`).bind(...q.b, a.n).all()   // MISSION_ACC_V2 正解率→問題数→その 問題数に 先に とどいた 子
     return ((r2 && r2.results) || []).map((x: any, i: number) => ({ rank: i + 1, uid: String(x.uid), name: String(x.name || ''), lid: String(x.lid || ''), n: Math.floor((Number(x.k) || 0) * 100 / Math.max(1, Number(x.t) || 1)), t: Number(x.t) || 0 }))
   }
   const sql = `SELECT ${q.uid} AS uid, u.name AS name, u.login_id AS lid, ${q.max ? 'MAX(' + q.val + ')' : 'COUNT(*)'} AS n, MIN(${q.at}) AS f ` + w + ` GROUP BY ${q.uid} ORDER BY n DESC, f ASC LIMIT 3`
@@ -10947,8 +10961,9 @@ async function missionTopOf(c: any, m: any) {
   const sv = (saved && saved.results) || []
   if (sv.length) return { final: true, top: sv.map((x: any) => ({ rank: Number(x.rank), uid: String(x.uid), name: String(x.name || ''), lid: String(x.lid || ''), n: Number(x.n) || 0, coins: Number(x.coins) || 0, shards: Number(x.shards) || 0, claimed: !!x.claimed_at })) }
   const ended = !!(m.endAt && Date.parse(String(m.endAt).replace(' ', 'T') + 'Z') - 9 * 3600000 < Date.now())
-  const prog = await countMissionProgress(c, m.classId, m.startAt, m.endAt, m.id, m.goalCorrect)
-  const achieved = prog >= Number(m.goalCorrect)
+  const _spT = await missionSpec(c, m.id)
+  const prog = _spT.kind === 'acc' ? 0 : await countMissionProgress(c, m.classId, m.startAt, m.endAt, m.id, m.goalCorrect)
+  const achieved = _spT.kind === 'acc' ? ended : prog >= Number(m.goalCorrect)   // MISSION_ACC_V2 正解率は 締切で きまる
   // MISSION_TOP_V2（2026-11-18 先生の指示）トップ3は クリアした 時点で きまる。クリアした 瞬間（goal 問めの 正解）までの 正解数で ならべる
   let clearAt: string | null = null
   if (achieved) {
@@ -11664,7 +11679,7 @@ app.get('/', async (c) => {
       t = t.replace('</body>', '<script src="/weekref2.js?v=2"></script></body>')
       // 💬 HSCHAT_V1 阪神マンと はじめる家庭学習（対話で すすめる入口・タイマー・振り返り → いつもの提出）。中身は public/hschat.js。
       // ✍️ HSSIGN_V1 対話にサポーターのサイン（hschat.js v=2）／🗣 HSTALK_V1 受け止め・前の自分・もう一歩（hschat.js v=4）／▶ READY_V1 スタートの前に聞く（v=5）／💬 HSWEEKCHAT_V1 阪神マンとふりかえる（週の振り返りを対話で）。中身は public/hsweekchat.js。
-      t = t.replace('</body>', '<script src="/pjgift.js?v=9"></script><script src="/coinlog.js?v=1"></script><script src="/jpmap.js?v=1"></script><script src="/hsextra.js?v=1"></script><script src="/hscheck.js?v=4"></script><script src="/sakanobori.js?v=2"></script><script src="/hsredo.js?v=7"></script><script src="/hslate.js?v=3"></script><script src="/missiontop.js?v=7"></script><script src="/hsadvice.js?v=4"></script><script src="/chitosele.js?v=1"></script><script src="/manabi-nav.js?v=1"></script><script src="/hschat.js?v=18"></script><script src="/hsweekchat.js?v=2"></script></body>')
+      t = t.replace('</body>', '<script src="/pjgift.js?v=9"></script><script src="/coinlog.js?v=1"></script><script src="/jpmap.js?v=1"></script><script src="/hsextra.js?v=1"></script><script src="/hscheck.js?v=4"></script><script src="/sakanobori.js?v=2"></script><script src="/hsredo.js?v=7"></script><script src="/hslate.js?v=3"></script><script src="/missiontop.js?v=8"></script><script src="/hsadvice.js?v=4"></script><script src="/chitosele.js?v=1"></script><script src="/manabi-nav.js?v=1"></script><script src="/hschat.js?v=18"></script><script src="/hsweekchat.js?v=2"></script></body>')
       // 📮 TEISHUTSU_V1 提出状況のアドバイス（今週の家庭学習の一言・📮まだの提出物）。中身は public/teishutsu.js（hschat.js の対話の最初にも一言）。
       t = t.replace('</body>', '<script src="/teishutsu.js?v=1"></script></body>')
       // ===== hs-photo-submit-20260911 =====
@@ -18391,8 +18406,9 @@ function _faKarteGraphs(d){
               + '<div class="font-bold text-sm">'+escH(m.title)+(m.achieved?' <span class="text-green-600">✅達成！</span>':'')+(cmFuture(m.startAt)?' <span class="text-xs bg-sky-100 text-sky-700 rounded px-1">⏰ 予約：'+escH(cmJst(m.startAt))+' から</span>':'')+'</div>'
               + '<button class="text-xs text-red-400 hover:text-red-600" onclick="deleteClassMission(&#39;'+escH(m.id)+'&#39;)">削除</button>'
               + '</div>'
-              + '<div class="text-xs text-slate-600 mb-1">'+cmKindText(m)+'：<b>'+m.progress+'</b> / '+m.goalCorrect+'（'+pct+'%）</div>'
-              + '<div class="w-full bg-slate-200 rounded-full h-3 overflow-hidden"><div class="h-3 '+(m.achieved?'bg-green-500':'bg-purple-500')+'" style="width:'+pct+'%"></div></div>'
+              + (m.kind === 'acc' ? '<div class="text-xs text-slate-600 mb-1">'+cmKindText(m)+'：いま 参加賞 たっせい <b>'+m.progress+'</b>人' + (m.top && m.top.final ? '（締切 → ベスト3 きまり）' : '') + '</div>'
+              : '<div class="text-xs text-slate-600 mb-1">'+cmKindText(m)+'：<b>'+m.progress+'</b> / '+m.goalCorrect+'（'+pct+'%）</div>'
+              + '<div class="w-full bg-slate-200 rounded-full h-3 overflow-hidden"><div class="h-3 '+(m.achieved?'bg-green-500':'bg-purple-500')+'" style="width:'+pct+'%"></div></div>')
               + '<div class="text-xs text-slate-500 mt-1">ごほうび: 💰'+m.rewardCoins+'コイン / 🔹'+m.rewardShards+'かけら'+(m.endAt?' ・締切 '+escH(String(m.endAt).slice(0,10)):'')+'</div>'
               + '<div class="text-xs text-amber-800 mt-1">🏅 トップ3ボーナス：' + cmTopText(m) + ((m.top && m.top.final) ? '' : ' <button class="underline text-amber-700" onclick="cmEditTop(&#39;'+escH(m.id)+'&#39;)">かえる</button>') + '</div>'
               + ((m.top && m.top.list && m.top.list.length) ? '<div class="text-xs mt-1 bg-amber-50 border border-amber-200 rounded px-2 py-1">🏅 活やく トップ3' + (m.top.final ? '（きまり）' : '（いま）') + '：' + m.top.list.map(function(t){ return ['🥇','🥈','🥉'][t.rank-1] + escH(t.name) + ' ' + t.n + (m.kind === 'acc' ? '%' : m.kind === 'catch' ? 'ひき' : m.kind === 'wildwin' ? '勝' : m.kind === 'streak' ? '連勝' : '問') + (t.coins ? '（+' + t.coins + '）' : '') + (t.claimed ? '✅' : ''); }).join('　') + '</div>' : '');   // MISSION_TOP_V1
@@ -18405,7 +18421,7 @@ function _faKarteGraphs(d){
         if (m.kind === 'catch') return '🔴 ' + (f.mname ? '「' + f.mname + '」' : f.mtype ? (ty[f.mtype] || f.mtype) + 'タイプ' : 'キャラ') + 'を つかまえた 数';
         if (m.kind === 'wildwin') return '⚔️ 野生バトルの 勝ち数';
         if (m.kind === 'streak') return '🔥 いちばん 多い 連勝';
-        if (m.kind === 'acc') return '🎯 ' + (f.subj ? (sj[f.subj] || '') + 'で ' : '') + (f.accN || 20) + '問以上 といて 正解率' + (f.accP || 80) + '%以上の 人数';
+        if (m.kind === 'acc') return '🎯 ' + (f.subj ? (sj[f.subj] || '') + 'の ' : '') + '正解率ベスト3（' + (f.accN || 20) + '問以上）・' + (f.accP || 80) + '%以上で 参加賞';
         return '📝 ' + (f.unitName ? '「' + f.unitName + '」の ' : f.subj ? (sj[f.subj] || '') + 'の ' : 'クラス全員の ') + '正解数'; }
       // ⏰ MISSION_RESERVE_V1
       function cmFuture(s){ try{ return s && Date.parse(String(s).replace(' ','T')+'Z') > Date.now(); }catch(e){ return false; } }
@@ -18414,15 +18430,15 @@ function _faKarteGraphs(d){
       var CM_TYPES = [['fire','ほのお'],['water','みず'],['grass','くさ'],['electric','でんき'],['ice','こおり'],['fighting','かくとう'],['poison','どく'],['ground','じめん'],['flying','ひこう'],['psychic','エスパー'],['bug','むし'],['rock','いわ'],['ghost','ゴースト'],['dragon','ドラゴン'],['dark','あく'],['steel','はがね'],['fairy','フェアリー'],['normal','ノーマル']];
       async function cmKindChange(){
         var k = document.getElementById('cmKind').value, sub = document.getElementById('cmKindSub'), gl = document.getElementById('cmGoalLabel');
-        gl.textContent = { correct:'目標正解数', correct_subj:'目標正解数', correct_unit:'目標正解数', catch:'目標（つかまえる数）', wildwin:'目標（勝つ数）', streak:'目標（連勝数）', acc:'目標（たっせいする 人数）' }[k] || '目標';
-        var g = document.getElementById('cmGoal'); if (k === 'acc' && Number(g.value) > 40) g.value = 10; if (k === 'streak' && Number(g.value) > 50) g.value = 10; if ((k === 'catch' || k === 'wildwin') && Number(g.value) > 500) g.value = 100;
+        gl.textContent = { correct:'目標正解数', correct_subj:'目標正解数', correct_unit:'目標正解数', catch:'目標（つかまえる数）', wildwin:'目標（勝つ数）', streak:'目標（連勝数）', acc:'目標（つかわない：締切の ベスト3）' }[k] || '目標';
+        var g = document.getElementById('cmGoal'); g.disabled = (k === 'acc'); if (k === 'acc') g.value = 1; if (k === 'streak' && Number(g.value) > 50) g.value = 10; if ((k === 'catch' || k === 'wildwin') && Number(g.value) > 500) g.value = 100;
         if (k === 'correct_subj') sub.innerHTML = '<select id="cmSubj" class="border p-2 rounded text-sm bg-white"><option value="math">算数</option><option value="jp">国語</option><option value="soc">社会</option><option value="science">理科</option><option value="eng">英語</option></select>';
         else if (k === 'correct_unit') {
           sub.innerHTML = '<select id="cmUnit" class="border p-2 rounded text-sm bg-white flex-1"><option value="">よみこみ中…</option></select>';
           try { var cid = document.getElementById('cmClassFilter').value; var r = await api('/api/teacher/mission-units?classId=' + encodeURIComponent(cid)); var subjJa = { math:'算数', jp:'国語', soc:'社会', science:'理科', eng:'英語' };
             document.getElementById('cmUnit').innerHTML = (r.units || []).map(function(u){ return '<option value="' + escH(u.unit) + '" data-name="' + escH(u.name || u.unit) + '">' + escH((subjJa[u.subj] || '') + '：' + (u.name || u.unit)) + '（最近' + u.n + '問）</option>'; }).join('') || '<option value="">（最近 といた 単元が ありません）</option>'; } catch(e){}
         }
-        else if (k === 'acc') sub.innerHTML = '<label class="text-xs font-bold">1人</label><input id="cmAccN" type="number" min="1" value="20" class="border p-2 rounded text-sm w-20"/><label class="text-xs font-bold">問 以上 といて、正解率</label><input id="cmAccP" type="number" min="1" max="100" value="80" class="border p-2 rounded text-sm w-20"/><label class="text-xs font-bold">% 以上</label><select id="cmSubj" class="border p-2 rounded text-sm bg-white"><option value="">ぜんぶの 教科</option><option value="math">算数</option><option value="jp">国語</option><option value="soc">社会</option><option value="science">理科</option><option value="eng">英語</option></select><div class="text-xs text-gray-500 w-full">クラスの 目標は「たっせいした 人数」。トップ3は 正解率の 高い 順（○問以上 といた 人の 中で）。</div>';
+        else if (k === 'acc') sub.innerHTML = '<label class="text-xs font-bold">1人</label><input id="cmAccN" type="number" min="1" value="20" class="border p-2 rounded text-sm w-20"/><label class="text-xs font-bold">問 以上 といて、正解率</label><input id="cmAccP" type="number" min="1" max="100" value="80" class="border p-2 rounded text-sm w-20"/><label class="text-xs font-bold">% 以上</label><select id="cmSubj" class="border p-2 rounded text-sm bg-white"><option value="">ぜんぶの 教科</option><option value="math">算数</option><option value="jp">国語</option><option value="soc">社会</option><option value="science">理科</option><option value="eng">英語</option></select><div class="text-xs text-gray-500 w-full">締切の ときの 正解率ベスト3に トップ3ボーナス（○問以上 といた 人の 中で。同じ 正解率なら 問題数が 多い 人、それも 同じなら 先に その 問題数に とどいた 人）。○%を たっせいした 人は 参加賞（ふつうの ごほうび）。<b>締切を 入れてね</b></div>';
         else if (k === 'catch') sub.innerHTML = '<input id="cmMname" type="text" placeholder="キャラ名（任意・アプリの 名前の まま）" class="border p-2 rounded text-sm flex-1"/><select id="cmMtype" class="border p-2 rounded text-sm bg-white"><option value="">タイプ（任意）</option>' + CM_TYPES.map(function(t){ return '<option value="' + t[0] + '">' + t[1] + '</option>'; }).join('') + '</select>';
         else sub.innerHTML = '';
       }
@@ -18463,7 +18479,7 @@ function _faKarteGraphs(d){
         try{
           var _k = (document.getElementById('cmKind')||{}).value || 'correct', _f = {};
           if (_k === 'correct_subj') { _f.subj = document.getElementById('cmSubj').value; _k = 'correct'; }
-          else if (_k === 'acc') { _f.accN = parseInt(document.getElementById('cmAccN').value) || 20; _f.accP = parseInt(document.getElementById('cmAccP').value) || 80; var _sj = document.getElementById('cmSubj').value; if (_sj) _f.subj = _sj; }   // MISSION_ACC_V1
+          else if (_k === 'acc') { if (!endAt) { msg.textContent='正解率チャレンジは 締切を 入れてください'; msg.className='text-sm text-red-600'; return; } _f.accN = parseInt(document.getElementById('cmAccN').value) || 20; _f.accP = parseInt(document.getElementById('cmAccP').value) || 80; var _sj = document.getElementById('cmSubj').value; if (_sj) _f.subj = _sj; goal = 999; }   // MISSION_ACC_V1/V2
           else if (_k === 'correct_unit') { var _us = document.getElementById('cmUnit'); _f.unit = _us.value; _f.unitName = _us.selectedOptions[0] ? _us.selectedOptions[0].getAttribute('data-name') : ''; _k = 'correct'; if (!_f.unit) { msg.textContent='単元を えらんでください'; msg.className='text-sm text-red-600'; return; } }
           else if (_k === 'catch') { _f.mname = (document.getElementById('cmMname').value || '').trim(); _f.mtype = document.getElementById('cmMtype').value; }
           await api('/api/teacher/class-mission',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({kind:_k,filt:_f,classId:classId,title:title,goalCorrect:goal,rewardCoins:coins,rewardShards:shards,endAt:endAt,startAt:startAt,top:cmTopRead()})});
