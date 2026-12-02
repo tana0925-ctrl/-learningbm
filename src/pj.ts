@@ -1028,7 +1028,7 @@ export function installPj(app: any, d: Deps) {
     return T.sort((a: any, b: any) => b.pt - a.pt || (b.gf - b.ga) - (a.gf - a.ga) || b.gf - a.gf || a.i - b.i)
   }
   // 🏆 PJ_LG_FINAL_V1（2026-12-02 先生の指示・12/7の 週から）リーグが おわったら 各グループの 1位（CPUでも）どうしで 決勝戦。優勝で +1000コイン（CPUが 優勝したら なし）
-  const LG_FINAL_T = '15:30', LG_FINAL_PRIZE = 1000, LG_FINAL_GROUP = 200, LG_FINAL_FROM = '2026-12-07'
+  const LG_FINAL_T = '13:15', LG_FINAL_PRIZE = 1000, LG_FINAL_GROUP = 200, LG_FINAL_FROM = '2026-12-07'
   function finPlayed(L: any, ctx: any, w: any) { const f = L.fin; if (!f) return false; if (f.day < ctx.today) return true; if (f.day > ctx.today) return false; return w.test || nowHM() >= f.t }
   function tryFinal(L: any, wk: string) {
     if (L.fin || wk < LG_FINAL_FROM || !L.groups || L.groups.length < 2 || !L.matches.length) return false
