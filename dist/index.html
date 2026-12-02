@@ -10528,7 +10528,7 @@ MONSTERS.push({
     ],
     desc: 'ギザギザの 歯の 口から まっかな ほのおを はく ドラゴン。1年の かんじの 森で 5回 続けて 勝った 強い 人の 前にだけ あらわれる。長い しっぽで かんじを 書くらしい。'
 });
-// === HONE_V1 ホネドラゴン（1710）→ Lv40で ホネゴジラ（1711）。クラスの子が かいた 絵。入手: 1年「かんじ」の野生（奥地・最深部）===
+// === HONE_V1 ホネドラゴン（1710）→ Lv40で ホネゴジラ（1711）。クラスの子が かいた 絵。入手: 九九の野生で 10連勝〜 30%（HONE_KUKU_V1）===
 MONSTERS.push({
     id: 1710, name: 'ホネドラゴン', sprite: '🦴',
     hp: 170, atk: 50, def: 44, spd: 50, buff: 'defense', elementType: 'dragon',
@@ -10538,7 +10538,7 @@ MONSTERS.push({
         { name: 'トゲトゲせなか', type: 'heavy', pow: 27, acc: 0.8, element: 'dragon', desc: '' },
         { name: 'ホネのよろい', type: 'unique', pow: 0, acc: 1.0, effect: 'buff_def', desc: '守りを 上げる' }
     ],
-    desc: '体じゅうが ホネで できた ドラゴン。せなかの トゲトゲは ぜんぶ ホネ。かんじの 森の おくで 「とめ・はね・はらい」の 練習を しているらしい。'
+    desc: '体じゅうが ホネで できた ドラゴン。せなかの トゲトゲは ぜんぶ ホネ。九九平原で 10回 続けて 勝った 強い 人の 前にだけ あらわれる。ホネを ならべて 九九を おぼえて いるらしい。'
 });
 MONSTERS.push({
     id: 1711, name: 'ホネゴジラ', sprite: '💀',
@@ -10578,7 +10578,7 @@ const WILD_AREA_POOLS = {
     // === 小1 ===
     'm1-add-cy':  { 1: [NW(5), NW(6)],         2: [NW(0), NW(28)],          3: [NW(31), NW(30)] },
     'm1-sub-bo':  { 1: [NW(3), NW(27)],        2: [NW(4), NW(29)],          3: [NW(8), NW(32)] },
-    'j1-kanji':   { 1: [NW(14), NW(16)],       2: [NW(15), NW(17), 1710],   3: [NW(18), NW(36), 1710] },   // HONE_V1
+    'j1-kanji':   { 1: [NW(14), NW(16)],       2: [NW(15), NW(17)],         3: [NW(18), NW(36)] },
 
     // === 小2 ===
     'm2-add2':    { 1: [NW(0), NW(3)],         2: [NW(1), NW(4)],           3: [NW(2), NW(10)] },
@@ -19420,6 +19420,10 @@ try{
             const __noForced = !(battle && battle.forcedEncounter && battle.forcedEncounter.enemyId);
             const __notFriend = !(battle && (battle.friendGym || battle.friendCodeKey));
             if (__noForced && __notFriend) {
+                // HONE_KUKU_V1（2026-12-02 先生の指示）九九の 野生で 10連勝〜: ホネドラゴン 30%（ほかの レアより 先）
+                const __area = String((battle && battle.pveArea) || (typeof selectedPvEAreaId !== 'undefined' ? selectedPvEAreaId : ''));
+                if (__ws >= 10 && (__area === 'kuku' || __area === 'm2-kuku') && Math.random() < 0.30) __streakEncounterId = 1710;
+                else
                 // GIDORA_V1 1年漢字（かんじの広場・1年漢字の森）で 5連勝〜: ギドラドラゴン 30%
                 if (__ws >= 5 && String((battle && battle.pveArea) || (typeof selectedPvEAreaId !== 'undefined' ? selectedPvEAreaId : '')) === 'j1-kanji' && Math.random() < 0.30) __streakEncounterId = 1709;
                 else
