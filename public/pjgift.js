@@ -12,6 +12,8 @@
   function md(dk) { var p = String(dk || '').split('-'); return p.length < 3 ? '' : Number(p[1]) + '/' + Number(p[2]); }
   function esc(s) { return String(s == null ? '' : s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
   function why(g) {
+    if (g.t === 'lg' && g.rank === 'finalg') return md(g.wk) + 'の 週の リーグ（' + (g.sp === 'sc' ? '⚽ サッカー' : '⚾ 野球') + '）で、きみの グループの チームが 🏆 決勝戦で 優勝！ グループの なかまにも ボーナス！';
+    if (g.t === 'lg' && g.rank === 'final') return md(g.wk) + 'の 週の リーグ（' + (g.sp === 'sc' ? '⚽ サッカー' : '⚾ 野球') + '）の 🏆 決勝戦で 優勝！ おめでとう！';   /* PJ_LG_FINAL_V1 */
     if (g.t === 'lg') return md(g.wk) + 'の 週の リーグ戦（' + (g.sp === 'sc' ? '⚽ サッカー' : '⚾ 野球') + '）、' + (g.rank === 1 ? '🥇 優勝！ おめでとう！' : g.rank === 2 ? '🥈 2位！' : g.rank === 3 ? '🥉 3位！' : g.rank + '位。参加 ありがとう！');
     if (g.why === 'special') return '🌟 とくべつな ごほうび！' + (g.note ? '「' + g.note + '」' : '') + ' おめでとう！';   /* PJ_SUPER_V1 */
     if (g.why === 'week') return md(g.ws) + 'の 週、学校の日に 毎日 家庭学習を 出したね！';
@@ -31,7 +33,7 @@
     var amt = amtOf(g, eq), h = '<div data-pjg="' + esc(g.id) + '" style="border:2px solid ' + (g.lock ? '#e5e7eb' : '#5eead4') + ';border-radius:12px;padding:10px;margin-bottom:10px;background:' + (g.lock ? '#f9fafb' : '#f0fdfa') + ';">';
     h += '<div style="font-weight:900;font-size:14px;color:#0f172a">' + esc(why(g)) + '</div>';
     if (g.t !== 'lg') h += '<div style="font-size:12px;color:#6b7280;margin:2px 0">どっちに する？</div>'
-      + '<button data-pk="tk" style="' + BTN + 'border:2px solid #14b8a6;background:#fff;cursor:pointer">' + NM[g.t] + '<br><small style="font-weight:700;color:#475569">' + USE[g.t] + '</small></button>';
+      + (g.lock ? '<button disabled style="' + BTN + 'border:2px solid #cbd5e1;background:#e5e7eb;color:#9ca3af;cursor:not-allowed">🔒 ' : '<button data-pk="tk" style="' + BTN + 'border:2px solid #14b8a6;background:#fff;cursor:pointer">') + NM[g.t] + '<br><small style="font-weight:700;color:#475569">' + USE[g.t] + '</small></button>';
     if (g.lock) {
       var need = Number(g.lock.need) || 0, have = Number(g.have) || 0;
       h += '<button disabled style="' + BTN + 'border:2px solid #cbd5e1;background:#e5e7eb;color:#9ca3af;cursor:not-allowed">🔒 ' + amt + 'コイン</button>'

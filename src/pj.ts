@@ -417,6 +417,21 @@ export function installPj(app: any, d: Deps) {
       await ensureLg(c.env)
       const cid = lgCid(w), pwk = d.addDay(mondayOf(jstToday()), -7)
       for (const sp of ['bb', 'sc']) { const r2 = await lgLoad(c.env, cid, pwk, sp); if (r2 && !r2.L.pz) await lgPrize(c, w, cid, pwk, sp, r2) }
+      // 🌟 PJ_LG_DOUBLE_V1（2026-12-02 先生の指示・12/7の 週から）野球と サッカーの 両方で 1位 → スーパーレアスカウト券（家庭学習が たりない 週は 🔒）
+      if (pwk >= '2026-12-07') {
+        const rb = await lgLoad(c.env, cid, pwk, 'bb'), rs = await lgLoad(c.env, cid, pwk, 'sc')
+        if (rb && rs && rb.L.pz && rs.L.pz && !rb.L.dw) {
+          rb.L.dw = 1
+          if (await lgSave(c.env, cid, pwk, 'bb', rb.L, rb.ver)) {
+            for (const u of Object.keys(rb.L.pz)) {
+              const A = rb.L.pz[u], B = rs.L.pz[u]
+              if (!A || !B || A.rank !== 1 || B.rank !== 1) continue
+              const lk = (A.nohw || B.nohw) ? { need: Math.max(1, Math.max((Number(A.need) || 1) - (Number(A.hw) || 0), (Number(B.need) || 1) - (Number(B.hw) || 0))), from: jstToday() } : null
+              await pjPushGift(c.env, u, Object.assign({ id: 'lgW' + pwk, t: 'super', why: 'special', note: '野球と サッカーで ダブル優勝' }, lk ? { lock: lk } : {}))
+            }
+          }
+        }
+      }
     } catch (_e) {}
     const L = await load(c.env, w.sid)
     const ctx = await dayCtx(c, w, L.st)
@@ -1012,6 +1027,50 @@ export function installPj(app: any, d: Deps) {
     })
     return T.sort((a: any, b: any) => b.pt - a.pt || (b.gf - b.ga) - (a.gf - a.ga) || b.gf - a.gf || a.i - b.i)
   }
+  // 🏆 PJ_LG_FINAL_V1（2026-12-02 先生の指示・12/7の 週から）リーグが おわったら 各グループの 1位（CPUは のぞく）どうしで 決勝戦。優勝で +1000コイン
+  const LG_FINAL_T = '15:30', LG_FINAL_PRIZE = 1000, LG_FINAL_GROUP = 200, LG_FINAL_FROM = '2026-12-07'
+  function finPlayed(L: any, ctx: any, w: any) { const f = L.fin; if (!f) return false; if (f.day < ctx.today) return true; if (f.day > ctx.today) return false; return w.test || nowHM() >= f.t }
+  function tryFinal(L: any, wk: string) {
+    if (L.fin || wk < LG_FINAL_FROM || !L.groups || L.groups.length < 2 || !L.matches.length) return false
+    if (L.matches.some((m: any) => !L.res[m.id])) return false
+    const tops: any[] = []
+    L.groups.forEach((_g: any, gi: number) => { const t = standings(L, gi).find((x: any) => !x.cpu); if (t) tops.push({ g: gi, i: t.i, pt: t.pt, gd: t.gf - t.ga, gf: t.gf }) })
+    if (tops.length < 2) return false
+    tops.sort((a: any, b: any) => b.pt - a.pt || b.gd - a.gd || b.gf - a.gf || a.g - b.g)
+    L.fin = { a: tops[0], b: tops[1], day: L.days[L.days.length - 1], t: LG_FINAL_T, seed: seedOf(wk, L.sp, 'final') }
+    return true
+  }
+  function finTeam(L: any, x: any) { return L.groups[x.g] && L.groups[x.g].teams[x.i] }
+  async function finFreeze(c: any, L: any) {
+    if (L.fsnap || !L.fin) return false
+    L.fsnap = [await lineupOf(c, L.sp, finTeam(L, L.fin.a).uid), await lineupOf(c, L.sp, finTeam(L, L.fin.b).uid)]
+    return true
+  }
+  // 決勝の 優勝 +1000。優勝チームと 同じ グループの ほかの 子にも +200（PJ_LG_FINAL_V1・先生の指示）。家庭学習が たりないと 🔒
+  async function finPrize(c: any, L: any, wk: string, sp: string) {
+    const win = L.fwin === 1 ? L.fin.b : L.fin.a, g = L.groups[win.g]
+    if (!g) return
+    const days: string[] = (L.days || []).slice(), need = Math.ceil(days.length / 2)
+    for (let i = 0; i < g.teams.length; i++) {
+      const tm = g.teams[i]
+      if (!tm || tm.cpu || !tm.uid) continue
+      const champ = i === win.i
+      let lock: any = null
+      try {
+        if (days.length) {
+          const r: any = await c.env.DB.prepare('SELECT count(DISTINCT day_key) AS n FROM homework_submissions WHERE user_id=? AND day_key IN (' + days.map(() => '?').join(',') + ') AND COALESCE(rest_day,0)=0').bind(String(tm.uid), ...days).first()
+          const n = Number(r && r.n) || 0
+          if (n < need) lock = { need: Math.max(1, need - n), from: jstToday() }
+        }
+      } catch (_e) {}
+      await pjPushGift(c.env, String(tm.uid), Object.assign({ id: (champ ? 'lgF' : 'lgFg') + sp + wk, t: 'lg', sp, wk, rank: champ ? 'final' : 'finalg', coins: champ ? LG_FINAL_PRIZE : LG_FINAL_GROUP }, lock ? { lock } : {}))
+    }
+  }
+  function finView(L: any, ctx: any, w: any, wk: string) {
+    if (!L.fin) return (wk >= LG_FINAL_FROM && L.groups && L.groups.length >= 2) ? { pending: true, t: LG_FINAL_T, prize: LG_FINAL_PRIZE, gp: LG_FINAL_GROUP, day: L.days && L.days[L.days.length - 1] } : null
+    const A = finTeam(L, L.fin.a), B = finTeam(L, L.fin.b)
+    return { a: A && A.name, b: B && B.name, ga: L.fin.a.g, gb: L.fin.b.g, day: L.fin.day, t: L.fin.t, done: finPlayed(L, ctx, w), res: L.fres || null, win: L.fres ? (L.fwin || 0) : null, me: (A && A.uid === String(w.sid)) ? 0 : (B && B.uid === String(w.sid)) ? 1 : -1, prize: LG_FINAL_PRIZE, gp: LG_FINAL_GROUP }
+  }
   async function lgCtx(c: any) {
     await ensureLg(c.env)
     const b = await begin(c); if (b.res) return b
@@ -1084,6 +1143,7 @@ export function installPj(app: any, d: Deps) {
     } catch (_e) {}
     if (await freeze(c, w, L, ctx)) { if (await lgSave(c.env, cid, wk, sp, L, row.ver)) row.ver++ }
     if (b.prev) { try { if (await lgPrize(c, w, cid, wk, sp, row)) row = await lgLoad(c.env, cid, wk, sp) } catch (_e) {} }   // PJ_LG_PRIZE_V1
+    try { const L2 = row.L; if (tryFinal(L2, wk)) { if (await lgSave(c.env, cid, wk, sp, L2, row.ver)) row.ver++ } out.final = finView(row.L, ctx, w, wk) } catch (_e) {}   // PJ_LG_FINAL_V1
     const gi = L.groups.findIndex((g: any) => g.teams.some((t: any) => t.uid === String(w.sid)))
     if (gi < 0) { out.league = { joined: false, groups: L.groups.length }; return out }
     const me = L.groups[gi].teams.findIndex((t: any) => t.uid === String(w.sid))
@@ -1126,7 +1186,13 @@ export function installPj(app: any, d: Deps) {
   async function fixture(c: any, b: any, sp: string, mid: string) {
     const row = await lgLoad(c.env, b.cid, b.wk, sp)
     if (!row) return null
-    const L = row.L, m = L.matches.find((x: any) => x.id === mid)
+    const L = row.L
+    if (mid === 'final') {   // PJ_LG_FINAL_V1
+      if (!L.fin || !finPlayed(L, b.ctx, b.w)) return null
+      if (await finFreeze(c, L)) await lgSave(c.env, b.cid, b.wk, sp, L, row.ver)
+      return { id: 'final', r: 9, seed: L.fin.seed, names: [finTeam(L, L.fin.a).name, finTeam(L, L.fin.b).name], A: L.fsnap[0], B: L.fsnap[1], res: L.fres || null, day: L.fin.day }
+    }
+    const m = L.matches.find((x: any) => x.id === mid)
     if (!m || !played(L, m, b.ctx, b.w)) return null
     if (await freeze(c, b.w, L, b.ctx)) await lgSave(c.env, b.cid, b.wk, sp, L, row.ver)
     const snap = L.snap[m.r + ':' + m.g]; if (!snap) return null
@@ -1142,7 +1208,7 @@ export function installPj(app: any, d: Deps) {
     if (body && body.watch) {
       const day = (L0: any) => L0
       const pr = await practiceInfo(c, b.w, b.st, b.ctx)
-      const m = (await lgLoad(c.env, b.cid, b.wk, sp)).L.matches.find((x: any) => x.id === fx.id)
+      const m = fx.id === 'final' ? { day: (fx as any).day } : (await lgLoad(c.env, b.cid, b.wk, sp)).L.matches.find((x: any) => x.id === fx.id)
       if (!b.w.test) {
         if (m.day !== b.ctx.today) return err(c, 403, 'not_today')
         if (!pr.hw) return err(c, 403, 'practice_hw')
@@ -1164,6 +1230,14 @@ export function installPj(app: any, d: Deps) {
     if (!sc || sc.length !== 2) return err(c, 400, 'sc')
     for (let i = 0; i < 3; i++) {
       const row = await lgLoad(c.env, b.cid, b.wk, sp); if (!row) return err(c, 404, 'league')
+      if (String(body.mid || '') === 'final') {   // PJ_LG_FINAL_V1 引き分けなら リーグの 成績が 上の チーム（a）が 優勝
+        const L = row.L
+        if (!L.fin || !finPlayed(L, b.ctx, b.w) || !L.fsnap) return err(c, 409, 'not_ready')
+        if (L.fres) return c.json({ ok: true, res: L.fres })
+        L.fres = sc; L.fwin = sc[1] > sc[0] ? 1 : 0
+        if (await lgSave(c.env, b.cid, b.wk, sp, L, row.ver)) { if (!b.w.test) { try { await finPrize(c, L, b.wk, sp) } catch (_e) {} } return c.json({ ok: true, res: sc }) }
+        continue
+      }
       const L = row.L, m = L.matches.find((x: any) => x.id === String(body.mid || ''))
       if (!m || !played(L, m, b.ctx, b.w) || !L.snap[m.r + ':' + m.g]) return err(c, 409, 'not_ready')
       if (L.res[m.id]) return c.json({ ok: true, res: L.res[m.id] })

@@ -1030,7 +1030,7 @@ function lite3D(w) {
     var d = LG[SP];
     if (!d) return '<div class="box note">🏆 リーグを よみこみ中…</div>';
     var h = '<div class="box"><div class="kind">🏆 今週の リーグ戦（' + spName() + '）</div>';
-    h += '<div class="note" style="margin-bottom:4px">🏅 週の 順位で コイン：優勝 <b>2000</b>・2位 <b>1000</b>・3位 <b>500</b>・参加 <b>200</b>（つぎの 週に とどくよ）</div>';
+    h += '<div class="note" style="margin-bottom:4px">🏅 週の 順位で コイン：優勝 <b>2000</b>・2位 <b>1000</b>・3位 <b>500</b>・参加 <b>200</b>（つぎの 週に とどくよ）<br>🏆 各グループの 1位どうしで <b>決勝戦</b>！ 優勝で <b>+1000</b>・優勝チームの グループの みんなにも <b>+200</b><br>⚾⚽ 野球と サッカーの <b>ダブル優勝</b>で 🌟<b>スーパーレアスカウト券</b>！</div>';
     var L = d.league;
     if (L && L.joined) {
       h += '<div class="note">グループ ' + (L.g + 1) + (L.groups > 1 ? '（ぜんぶで ' + L.groups + 'グループ）' : '') + '　試合は 学校の日の ' + d.time + '。前の日の 夜か その日に 家庭学習を 出していると、その日の 試合を 見られるよ（同じ 試合は 2回まで）。</div>';
@@ -1050,6 +1050,7 @@ function lite3D(w) {
       });
     } else if (L && !L.joined) h += '<div class="note">今週の リーグには 参加していないよ。</div>';
     else h += '<div class="note">今週の リーグは まだ ないよ。' + (d.canEnterThis || d.autoOn ? '' : '「来週の リーグに 参加する」を おしておこう！') + '</div>';
+    h += finalHtml(d);   // PJ_LG_FINAL_V1
     h += '<div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px">';
     if (d.autoOn) {   // 🏆 PJ_LG_AUTO_V1 チームが あれば 毎週 自動で 参加
       if (d.autoOff) h += '<div class="note" style="width:100%">⏸ 自動参加を お休み中。</div><button class="btn" data-lga="1">🏆 また 毎週 リーグに 出る</button>';
@@ -1061,6 +1062,18 @@ function lite3D(w) {
     h += '<button class="btn' + (d.entryNext ? ' sub' : '') + '" data-lge="next:' + (d.entryNext ? 0 : 1) + '">' + (d.entryNext ? '✅ 来週の リーグに 参加する（やめる）' : '🏆 来週の リーグに 参加する') + '</button>';
     if (d.test) h += '<button class="btn sub" id="lgTest">🧪 今週の テストリーグを 作りなおす（先生＋CPU）</button>';
     return h + '</div></div>';
+  }
+  /* 🏆 PJ_LG_FINAL_V1 決勝戦（各グループの 1位どうし・CPUは のぞく） */
+  function finalHtml(d) {
+    var f = d && d.final; if (!f) return ''; var L = d.league;
+    var h = '<div class="lgday" style="border:2px solid #f59e0b;border-radius:12px;padding:8px;margin-top:8px;background:#fffbeb"><b>🏆 決勝戦' + (f.day ? '　' + dlab(f.day) + ' ' + f.t : '') + '</b>';
+    if (f.pending) return h + '<div class="note">リーグが ぜんぶ おわったら、各グループの 1位（CPUは のぞく）どうしで たたかうよ。優勝すると <b>+' + f.prize + 'コイン</b>、同じ グループの みんなにも <b>+' + f.gp + '</b>！</div></div>';
+    var sc = f.res ? '<b class="lgs">' + f.res[0] + ' - ' + f.res[1] + '</b>' : f.done ? '<span class="note">けっか けいさん中…</span>' : '<span class="note">' + f.t + ' から</span>';
+    var watch = f.done && f.res && f.day === d.today ? '<button class="btn sm" data-watch="final">▶ 見る</button>' : '';
+    h += '<div class="row lgm' + (f.me >= 0 ? ' mine' : '') + '"><div class="nm"><b>' + esc(f.a) + ' <span class="note">vs</span> ' + esc(f.b) + '</b><div class="note">グループ' + (f.ga + 1) + 'の 1位 ／ グループ' + (f.gb + 1) + 'の 1位</div></div>' + sc + watch + '</div>';
+    if (f.res) h += '<div class="note" style="font-weight:900;color:#b45309">👑 優勝：' + esc(f.win === 1 ? f.b : f.a) + (f.res[0] === f.res[1] ? '（引き分けは リーグの 成績が 上の チームが 優勝）' : '') + (f.me === f.win ? '　おめでとう！ +' + f.prize + 'コインが ごほうびに とどくよ' : (L && L.joined && L.g === (f.win === 1 ? f.gb : f.ga)) ? '　同じ グループの きみにも +' + f.gp + 'コイン！' : '') + '</div>';
+    else if (f.me >= 0) h += '<div class="note" style="font-weight:900;color:#b45309">⭐ きみの チームが 決勝に 出るよ！ オーダーを ととのえて おこう</div>';
+    return h + '</div>';
   }
   function wireLeague() {
     document.querySelectorAll('[data-lge]').forEach(function (b) { b.onclick = function () { var a = b.getAttribute('data-lge').split(':'); api('/api/pj/league/enter', { sport: SP, week: a[0], on: a[1] === '1' }).then(function (d) { if (d && d.ok) LG[SP] = d; else if (d && d.error === 'closed') alert('今週の 受付は おわったよ。来週の リーグに 参加しよう！'); paneMatch(); }); }; });
@@ -1098,11 +1111,12 @@ function lite3D(w) {
   var PREVDONE = {};
   function computeMissingPrev() {
     var sp = SP; if (PREVDONE[sp] || LGBUSY) return; PREVDONE[sp] = 1;
-    api('/api/pj/league?s=' + sp + '&prev=1').then(function (d) { if (d && d.ok && d.league && d.league.joined) computeMissing(d, '&prev=1', sp); });
+    api('/api/pj/league?s=' + sp + '&prev=1').then(function (d) { if (d && d.ok && ((d.league && d.league.joined) || (d.final && d.final.done && !d.final.res))) computeMissing(d, '&prev=1', sp); });
   }
   function computeMissing(d0, q, sp0) {
-    var d = d0 || LG[SP]; q = q || ''; if (LGBUSY || !d || !d.league || !d.league.joined) { if (!d0) computeMissingPrev(); return; }
-    var need = d.league.matches.filter(function (m) { return m.done && !m.res; }); if (!need.length) { if (!d0) computeMissingPrev(); return; }
+    var d = d0 || LG[SP]; q = q || ''; var fin = d && d.final && d.final.done && !d.final.res && !d.final.pending;
+    if (LGBUSY || !d || ((!d.league || !d.league.joined) && !fin)) { if (!d0) computeMissingPrev(); return; }
+    var need = (d.league && d.league.joined ? d.league.matches : []).filter(function (m) { return m.done && !m.res; }); if (fin) need.push({ id: 'final' }); if (!need.length) { if (!d0) computeMissingPrev(); return; }
     LGBUSY = true; var sp = sp0 || SP;
     gameUrl(sp).then(function (url) {
       var fr = document.createElement('iframe'); fr.style.cssText = 'position:fixed;left:-9999px;top:0;width:800px;height:600px;border:0;'; document.body.appendChild(fr);
@@ -1186,6 +1200,6 @@ function lite3D(w) {
   start();
 })();
 </script>
-<script src="/pjgift.js?v=7"></script>
+<script src="/pjgift.js?v=9"></script>
 </body>
 </html>
