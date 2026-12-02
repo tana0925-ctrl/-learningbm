@@ -119,6 +119,7 @@
   function send() {
     var g = $('hrGo'); if (g) g.disabled = true; msg('');
     if (school()) { msg('🏫 いまは 学校の 時間だよ。おうちに 帰ってから 出してね（はかった 時間は のこっているよ）。'); if (g) g.disabled = false; return; }
+    if (window.hsVague) { var vq = window.hsVague('todo', $('hrTodo').value) || window.hsVague('ref', $('hrRef').value) || (($('hrNext') || {}).value !== undefined ? window.hsVague('next', $('hrNext').value) : ''); if (vq) { msg(vq.replace(/\n/g, ' ')); if (g) g.disabled = false; return; } }   // HSCONCRETE_V1 具体を 書くまで 出せない
     if (T && T.run) { T.acc += Date.now() - T.run; T.run = 0; saveT(); }
     fetch(R.late ? '/api/homework/late' : '/api/homework/redo', { method: 'POST', credentials: 'include', headers: { 'content-type': 'application/json' },
       body: JSON.stringify({ id: R.id, dayKey: R.dayKey, todo: $('hrTodo').value, reflect: $('hrRef').value, next: $('hrNext').value, elapsedMs: elapsed() }) })
