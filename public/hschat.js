@@ -944,7 +944,7 @@
     window.__hsVia = '';
     _sending = false;
     if (submittedToday()) {
-      var msg = ''; try { msg = String((document.getElementById('hsRewardMsg') || {}).textContent || '').replace(/^✅\s*/, '').trim(); } catch (e) {}
+      var msg = ''; try { msg = String((window.__plainText ? window.__plainText(document.getElementById('hsRewardMsg')) : (document.getElementById('hsRewardMsg') || {}).textContent) || '').replace(/^✅\s*/, '').trim(); } catch (e) {}
       resumeDrop();   // HSAUTH_V1 控えは もういらない
       try { if (keep && keep.minna) sendMinna(keep.minna); } catch (e) {}   // MINNA_CHAT_V1
       _done = keep || newChat();

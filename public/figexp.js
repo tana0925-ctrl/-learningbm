@@ -125,8 +125,8 @@
       var qEl = document.getElementById('trainingQuestion'); if (!qEl) return;
       var box = document.getElementById('trainingFig');
       if (!box) { box = document.createElement('div'); box.id = 'trainingFig'; box.style.cssText = 'display:none;margin:0 auto 6px;text-align:center;background:#fff;border-radius:12px;padding:4px 6px;max-width:340px'; qEl.parentNode.insertBefore(box, qEl.nextSibling);
-        try { new MutationObserver(function () { if (box.getAttribute('data-q') !== qEl.innerText) box.style.display = 'none'; }).observe(qEl, { childList: true, characterData: true, subtree: true }); } catch (e) {} }
-      if (prob && prob.fig) { box.innerHTML = prob.fig; box.style.display = 'block'; box.setAttribute('data-q', qEl.innerText); }
+        try { new MutationObserver(function () { if (box.getAttribute('data-q') !== (window.__plainText ? window.__plainText(qEl) : qEl.innerText)) box.style.display = 'none'; }).observe(qEl, { childList: true, characterData: true, subtree: true }); } catch (e) {} }
+      if (prob && prob.fig) { box.innerHTML = prob.fig; box.style.display = 'block'; box.setAttribute('data-q', (window.__plainText ? window.__plainText(qEl) : qEl.innerText)); }
       else { box.innerHTML = ''; box.style.display = 'none'; box.removeAttribute('data-q'); }
     } catch (e) {}
   };

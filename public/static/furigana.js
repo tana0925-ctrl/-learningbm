@@ -1,4 +1,5 @@
-/* ふりがな FURIGANA_V1（2026-12-02 先生の指示）漢字が にがてな 子のために、問題文などに ふりがなを つける。ON／OFF は ステータス画面。
+/* ふりがな FURIGANA_V1（2026-12-02 先生の指示）漢字が にがてな 子のために ふりがなを つける。ON／OFF は ステータス画面。
+ *  FURIGANA_ALL_V2（同日）問題だけで なく 画面ぜんぶに つける（人の 名前・入力らん・数の 答えらんは のぞく）。
  *  ・読みは kuromoji（形態素解析・辞書は /static/kuro/ に 置いて ある。はじめて ON に した ときだけ 約18MB を 読みこむ）。
  *  ・ふりがなを つける 場所：修行の 問題と 答え、バトルの 問題と 答え、ジムの クイズ、ふりかえり の 問題、阪神マンの チャット。
  *  ・漢字の 読み書きの 問題では つけない（答えが わかって しまう ため）。
@@ -9,7 +10,8 @@
   if (window.__FURI_V1__) return; window.__FURI_V1__ = 1;
   var KEY = 'lbmFurigana';
   var KANJI = /[㐀-鿿豈-﫿々〆ヶ]/;
-  var AREAS = ['#trainingQuestion', '#training-options-panel', '#battleQuestion', '#battleChoiceGrid', '#gymQuizQuestion', '#gymQuizOptions', '#reviewModalChoices', '#warQuestion', '#hsChat'];
+  var AREAS = ['#trainingQuestion', '#training-options-panel', '#battleQuestion', '#battleChoiceGrid', '#gymQuizQuestion', '#gymQuizOptions', '#reviewModalChoices', '#warQuestion'];   // 漢字の 問題か どうかを 見る 場所
+  var NOFURI_ID = { battleAnswerInput: 1, trainingAnswer: 1, headerNameDisplay: 1, tradeCodeDisplayPage: 1, myFriendCodeDisplay: 1, furiToast: 1 };
   var SKIP_TAG = { SCRIPT: 1, STYLE: 1, TEXTAREA: 1, INPUT: 1, SELECT: 1, OPTION: 1, RUBY: 1, RT: 1, RP: 1, CODE: 1, SVG: 1, CANVAS: 1 };
   var on = false, tok = null, loading = false, cache = new Map(), obs = [], queue = new Set(), timer = null;
 
@@ -35,7 +37,7 @@
     try {
       tok.tokenize(text).forEach(function (t) {
         var s = t.surface_form;
-        if (KANJI.test(s) && t.reading && t.reading !== '*' && kata2hira(t.reading) !== s) out += rubyWord(s, t.reading);
+        if (KANJI.test(s) && t.reading && t.reading !== '*' && kata2hira(t.reading) !== s && t.pos_detail_2 !== '人名') out += rubyWord(s, t.reading);   // 人の 名前は 読みを まちがえやすいので つけない
         else out += esc(s);
       });
     } catch (e) { out = esc(text); }
@@ -59,8 +61,8 @@
 
   function wrapNode(tn) {
     if (!tn || !tn.parentNode || !KANJI.test(tn.nodeValue || '')) return;
-    for (var p = tn.parentNode; p && p !== document.body; p = p.parentNode) { if (p.nodeType === 1 && (SKIP_TAG[p.tagName] || p.classList.contains('lbm-furi') || p.hasAttribute('data-nofuri') || p.isContentEditable)) return; }
-    var area = areaOf(tn.parentNode); if (!area || kanjiQuiz(area)) return;
+    for (var p = tn.parentNode; p && p !== document.body; p = p.parentNode) { if (p.nodeType === 1 && (SKIP_TAG[p.tagName] || NOFURI_ID[p.id] || p.classList.contains('lbm-furi') || p.hasAttribute('data-nofuri') || p.isContentEditable)) return; }
+    var area = areaOf(tn.parentNode); if (area && kanjiQuiz(area)) return;
     var sp = document.createElement('span'); sp.className = 'lbm-furi'; sp.setAttribute('data-src', tn.nodeValue);
     sp.innerHTML = toHtml(tn.nodeValue);
     tn.parentNode.replaceChild(sp, tn);
@@ -76,25 +78,38 @@
   function unwrapAll(root) {
     (root || document).querySelectorAll('span.lbm-furi').forEach(function (sp) { if (sp.parentNode) sp.parentNode.replaceChild(document.createTextNode(sp.getAttribute('data-src') || sp.textContent), sp); });
   }
-  function flush() { timer = null; if (!on || !tok) { queue.clear(); return; } var q = Array.from(queue); queue.clear(); q.forEach(function (n) { if (n.isConnected) scan(n); }); }
-  function attach() {
-    AREAS.forEach(function (sel) {
-      var el = document.querySelector(sel); if (!el || el.__furiObs) return;
-      var mo = new MutationObserver(function (ms) {
-        if (!on) return;
-        ms.forEach(function (m) {
-          if (m.type === 'characterData') { queue.add(m.target); return; }
-          m.addedNodes.forEach(function (n) { if (!(n.nodeType === 1 && n.classList.contains('lbm-furi'))) queue.add(n); });
-        });
-        // 漢字の 問題に かわったら、つけた ふりがなを はずす
-        if (kanjiQuiz(sel)) { unwrapAll(el); queue.clear(); return; }
-        if (!timer) timer = setTimeout(flush, 30);
-      });
-      mo.observe(el, { childList: true, subtree: true, characterData: true });
-      el.__furiObs = mo; obs.push(el);
-    });
+  var pend = [];
+  function scan2(root) {   // 大きい 画面は 少しずつ（固まらない ように）
+    if (!root) return;
+    if (root.nodeType === 3) { pend.push(root); return; }
+    if (root.nodeType !== 1 || SKIP_TAG[root.tagName] || root.classList.contains('lbm-furi')) return;
+    var w = document.createTreeWalker(root, NodeFilter.SHOW_TEXT, null), n;
+    while ((n = w.nextNode())) if (KANJI.test(n.nodeValue || '')) pend.push(n);
   }
-  function scanAll() { AREAS.forEach(function (sel) { var el = document.querySelector(sel); if (el) scan(el); }); }
+  var working = false;
+  function work() {
+    if (!on || !tok) { pend = []; working = false; return; }
+    var t0 = Date.now();
+    while (pend.length && Date.now() - t0 < 25) { var n = pend.shift(); if (n.isConnected) wrapNode(n); }
+    if (pend.length) setTimeout(work, 15); else working = false;
+  }
+  function flush() { timer = null; if (!on || !tok) { queue.clear(); return; } var q = Array.from(queue); queue.clear(); q.forEach(function (n) { if (n.isConnected) scan2(n); }); if (!working && pend.length) { working = true; work(); } }
+  function attach() {
+    if (document.body.__furiObs) return;
+    var mo = new MutationObserver(function (ms) {
+      if (!on) return;
+      ms.forEach(function (m) {
+        if (m.type === 'characterData') { if (!(m.target.parentNode && m.target.parentNode.closest && m.target.parentNode.closest('rt'))) queue.add(m.target); return; }
+        m.addedNodes.forEach(function (n) { if (!(n.nodeType === 1 && (n.classList.contains('lbm-furi') || n.tagName === 'RUBY' || n.tagName === 'RT'))) queue.add(n); });
+      });
+      // 漢字の 問題に かわったら、問題の 場所に つけた ふりがなを はずす
+      AREAS.forEach(function (sel) { if (kanjiQuiz(sel)) { var el = document.querySelector(sel); if (el && el.querySelector('span.lbm-furi')) unwrapAll(el); } });
+      if (!timer) timer = setTimeout(flush, 40);
+    });
+    mo.observe(document.body, { childList: true, subtree: true, characterData: true });
+    document.body.__furiObs = mo;
+  }
+  function scanAll() { scan2(document.body); if (!working && pend.length) { working = true; work(); } }
 
   function toast(msg, ms) {
     var t = document.getElementById('furiToast');
@@ -133,10 +148,11 @@
     var v = getPref();
     b.innerHTML = 'ふりがな <b>' + (v ? 'ON' : 'OFF') + '</b>';
     b.style.cssText = 'padding:6px 12px;border-radius:999px;font-size:13px;font-weight:900;border:2px solid ' + (v ? '#0d9488' : '#cbd5e1') + ';background:' + (v ? '#ccfbf1' : '#f8fafc') + ';color:' + (v ? '#0f766e' : '#64748b') + ';white-space:nowrap';
-    b.title = '漢字に ふりがなを つける（問題文・答え・阪神マン）';
+    b.title = '漢字に ふりがなを つける';
+    b.setAttribute('data-nofuri', '1');
   }
   var css = document.createElement('style');
-  css.textContent = '.lbm-furi ruby{ruby-position:over}.lbm-furi rt{font-size:.5em;font-weight:700;opacity:.85;line-height:1;letter-spacing:0}#trainingQuestion,#battleQuestion,#gymQuizQuestion{line-height:1.9}';
+  css.textContent = '.lbm-furi ruby{ruby-position:over}.lbm-furi rt{font-size:.5em;font-weight:700;opacity:.85;line-height:1;letter-spacing:0;font-style:normal}#trainingQuestion,#battleQuestion,#gymQuizQuestion{line-height:1.9}';
   document.head.appendChild(css);
   function init() {
     drawBtn(); attach();

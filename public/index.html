@@ -5,7 +5,10 @@
 <!-- __REVIEW_BCD_V1__ タブのアイコン。ファイルを置かず data URL で済ませる -->
 <link rel="icon" href="data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2032%2032%22%3E%3Ctext%20y%3D%2226%22%20font-size%3D%2226%22%3E%F0%9F%8C%8F%3C%2Ftext%3E%3C%2Fsvg%3E">
 
-<script>/* GLOBAL_CLAMP */
+<script>
+// FURIGANA_ALL_V2 ふりがな（ruby）を のぞいた 文字（ふりがな ONでも 文字の 判定が かわらない ように）
+window.__plainText=function(el){try{if(!el)return '';if(!el.querySelector||!el.querySelector('rt'))return el.textContent||'';var c=el.cloneNode(true);c.querySelectorAll('rt,rp').forEach(function(x){x.remove()});return c.textContent||'';}catch(e){return (el&&el.textContent)||''}};
+/* GLOBAL_CLAMP */
 function clamp(v,min,max){ return Math.max(min, Math.min(max, v)); }
 </script>
 <script>/* GLOBAL_MONSTERS */
@@ -15674,7 +15677,7 @@ function updateDailyMissionUI(){
       try{
         const btn = document.querySelector(`button[onclick="selectTrainingMode('${k}')"]`);
         const t = btn ? btn.querySelector('div.text-2xl') : null;
-        const s = t ? (t.textContent||'').trim() : '';
+        const s = t ? (window.__plainText(t)||'').trim() : '';
         if(s) return s;
       }catch(e){}
       
@@ -15950,7 +15953,7 @@ async function recordLearningDetail(isCorrect){
           if(typeof trainingQ !== 'undefined' && trainingQ && (trainingQ.q || trainingQ.questionText)) qText = (trainingQ.q || trainingQ.questionText || '');
           if(!qText){
             const qEl = document.getElementById('trainingQuestion');
-            if(qEl) qText = (qEl.innerText || qEl.textContent || '').trim();
+            if(qEl) qText = (window.__plainText(qEl) || '').trim();
           }
         }catch(e){}
         qText = (qText || '').trim();
@@ -16038,7 +16041,7 @@ apiJson('/api/student/results', {
       if(typeof trainingQ !== 'undefined' && trainingQ && (trainingQ.q || trainingQ.questionText)) qText = (trainingQ.q || trainingQ.questionText || '');
       if(!qText){
         const qEl = document.getElementById('trainingQuestion');
-        if(qEl) qText = (qEl.innerText || qEl.textContent || '').trim();
+        if(qEl) qText = (window.__plainText(qEl) || '').trim();
       }
     }catch(e){}
     qText = (qText || '').trim();
@@ -36194,7 +36197,7 @@ function endGymBattle(isWin) {
         function selectFriendSubject(subj) {
             _friendSubject = subj;
             document.querySelectorAll('#friendSubjectButtons button').forEach(function(b) {
-                var isActive = b.textContent === (_subjectLabels[subj] || subj);
+                var isActive = window.__plainText(b) === (_subjectLabels[subj] || subj);
                 b.className = 'px-2 py-1 rounded-full text-xs font-bold border-2 transition ' +
                     (isActive ? 'bg-sky-500 text-white border-sky-500 shadow' : 'bg-white text-gray-600 border-gray-300 hover:border-sky-400');
             });
@@ -36278,7 +36281,7 @@ function endGymBattle(isWin) {
         function selectRtSubject(subj) {
             _rtSubject = subj;
             document.querySelectorAll('#rtSubjectButtons button').forEach(function(b) {
-                var isActive = b.textContent === (_rtSubjectLabels[subj] || subj);
+                var isActive = window.__plainText(b) === (_rtSubjectLabels[subj] || subj);
                 b.className = 'px-2 py-0.5 rounded-full text-[10px] font-bold border-2 transition ' +
                     (isActive ? 'bg-purple-500 text-white border-purple-500 shadow' : 'bg-white text-gray-600 border-gray-300 hover:border-purple-400');
             });
@@ -42815,7 +42818,7 @@ window.trySetMode = window.trySetMode || function(mode){
     try{
       const ws = window.warState || {};
       const stageUnset = (ws.stageIndex === undefined || ws.stageIndex === null || ws.stageIndex < 0);
-      const stageText = (document.getElementById('warStageName')?.textContent || '').trim();
+      const stageText = (window.__plainText(document.getElementById('warStageName')) || '').trim();
       const stageUnset2 = (!stageText || stageText === '---' || stageText.includes('---'));
       return stageUnset || stageUnset2;
     }catch(e){ return true; }
@@ -56811,6 +56814,6 @@ async function _checkContactBadge(){
 })();
 
 </script>
-<script src="/static/furigana.js?v=1" defer></script>
+<script src="/static/furigana.js?v=2" defer></script>
 </body>
 </html>

@@ -73,7 +73,7 @@
       var list = (j.list || []); if (!list.length) return;
       var old = body.querySelector('#pjGiftSec'); if (old) old.remove();
       // 「今は 受け取る ごほうびは ないよ」だけ なら けす
-      if (/今は受け取るごほうびはないよ/.test(body.textContent || '') && body.children.length <= 1) body.innerHTML = '';
+      if (/今は受け取るごほうびはないよ/.test((window.__plainText ? window.__plainText(body) : body.textContent) || '') && body.children.length <= 1) body.innerHTML = '';
       var sec = document.createElement('div'); sec.id = 'pjGiftSec';
       sec.innerHTML = '<div style="font-weight:900;color:#0f766e;margin:4px 0 6px;">🎁 家庭学習・リーグの ごほうび</div>' + list.map(function (g) { return card(g, j.eq || {}); }).join('');
       body.insertBefore(sec, body.firstChild);
