@@ -8,18 +8,19 @@
   if (window.__MISSION_TOP_V1__) return; window.__MISSION_TOP_V1__ = 1;
   function esc(s) { return String(s == null ? '' : s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
   var MED = ['🥇', '🥈', '🥉'];
-  var SUF = { correct: '問', catch: 'ひき', wildwin: '勝', streak: '連勝' };
+  var SUF = { correct: '問', catch: 'ひき', wildwin: '勝', streak: '連勝', acc: '%' };
   /* 🎯 MISSION_KIND_V1 ミッションの しゅるいに あわせて カードの ことばを かえる＋野生バトルの できごとを サーバーへ */
   var curKind = '';
   function kindText(r) {
     try {
       var el = document.getElementById('cmProgressText'); if (!el || !r || !r.kind) return;
-      var par = el.parentNode; if (!par || par.__mtk === r.kind + (r.unitWord || '')) return;
+      var par = el.parentNode; if (!par || par.__mtk === r.kind + (r.unitWord || '') + (r.myAcc ? r.myAcc.t + ':' + r.myAcc.p : '')) return;
       var v = el.textContent;
       if (r.kind === 'streak') par.innerHTML = '🔥 クラスの いちばん 連勝 <span class="font-black" id="cmProgressText">' + v + '</span> 連勝';
+      else if (r.kind === 'acc') par.innerHTML = '🎯 ' + esc(r.unitWord || '') + '：<span class="font-black" id="cmProgressText">' + v + '</span> 人' + (r.myAcc ? '<div style="font-size:12px;margin-top:2px">きみ：' + r.myAcc.t + '問 といて 正解率 <b>' + r.myAcc.p + '%</b>' + (r.myAcc.t < r.myAcc.needN ? '（あと ' + (r.myAcc.needN - r.myAcc.t) + '問）' : r.myAcc.p >= r.myAcc.needP ? ' ✅ たっせい！' : '（' + r.myAcc.needP + '% を めざそう）') + '</div>' : '');   // MISSION_ACC_V1
       else if (r.kind === 'correct' && !/の 正解数$/.test(r.unitWord || '')) par.innerHTML = 'クラス全員で <span class="font-black" id="cmProgressText">' + v + '</span> 問正解';
       else par.innerHTML = 'クラス全員の ' + esc(r.unitWord || '') + '：<span class="font-black" id="cmProgressText">' + v + '</span>';
-      par.__mtk = r.kind + (r.unitWord || '');
+      par.__mtk = r.kind + (r.unitWord || '') + (r.myAcc ? r.myAcc.t + ':' + r.myAcc.p : '');
     } catch (e) {}
   }
   function sendEv(o) { try { if (!(curKind === 'catch' || curKind === 'wildwin' || curKind === 'streak')) return; fetch('/api/student/mission-event', { method: 'POST', credentials: 'include', keepalive: true, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(o) }).catch(function () {}); } catch (e) {} }
@@ -149,7 +150,7 @@
       if (document.getElementById('cmStartNote')) return;
       var d = document.createElement('div'); d.id = 'cmStartNote';
       d.style.cssText = 'position:fixed;left:50%;top:84px;transform:translateX(-50%);z-index:9990;width:min(560px,calc(100vw - 24px));background:#faf5ff;border:3px solid #9333ea;border-radius:18px;box-shadow:0 10px 30px rgba(0,0,0,.25);padding:12px 14px;font-size:16px;line-height:1.6;color:#3b0764';
-      var goalW = (m.kind === 'streak') ? ('だれかが ' + m.goalCorrect + '連勝') : ('みんなで ' + m.goalCorrect + (m.kind === 'catch' ? 'ひき' : m.kind === 'wildwin' ? '勝' : '問'));
+      var goalW = (m.kind === 'acc') ? ('みんなで ' + m.goalCorrect + '人 たっせい') : (m.kind === 'streak') ? ('だれかが ' + m.goalCorrect + '連勝') : ('みんなで ' + m.goalCorrect + (m.kind === 'catch' ? 'ひき' : m.kind === 'wildwin' ? '勝' : '問'));
       d.innerHTML = '<div style="font-weight:900;font-size:18px">🎯 新しい クラスミッションが はじまったで！</div>'
         + '<div style="font-weight:900;margin-top:4px">「' + esc(m.title || 'クラスミッション') + '」</div>'
         + '<div>' + esc(m.unitWord || '正解数') + 'で ' + esc(goalW) + '！' + (m.endAt ? '（' + esc(jst(String(m.endAt).replace(' 23:59:59', ' 14:59:59')).replace(/ ?\d+:\d+$/, '')) + 'まで）' : '') + '</div>'
