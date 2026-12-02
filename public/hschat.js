@@ -585,12 +585,13 @@
   function schoolNow() { try { return !call('hsIsRestDay', dayKey()) && typeof window.hsIsSchoolTimeNow === 'function' && window.hsIsSchoolTimeNow() && !viewOnly(); } catch (e) { return false; } }
   // 🔁 HSSAME_V1（2026-11-12 先生の指示）前回と 同じ 答えを えらんだら、阪神マンが「今日は どうやった？」と もう一歩 聞く（毎日 同じに ならないように）
   // 🔎 HSVAGUE_V2 子どもが 書いた ことばに あわせて 聞きかえす（「がんばる」→ 何を がんばる？／「算数」→ 算数の 何を？／「たのしかった」→ 何が？）
-  var VAGUE_FIELDS = { todo: 'todo', reason: 'ref', deep: 'ref', next: 'next', nextMore: 'next', todoMore: 'todo', refMore: 'ref' };
+  var VAGUE_FIELDS = { todo: 'todo', why: 'why', reason: 'ref', deep: 'ref', next: 'next', nextMore: 'next', todoMore: 'todo', refMore: 'ref' };
   var SUBJ = /算数|国語|社会|理科|英語|外国語|音楽|図工|体育|家庭科|書写|道徳/;
   var SUBJ_EX = { 算数: 'ドリル 12ページ・計算 10問', 国語: '漢字 10こ・音読 2回', 社会: 'ノートまとめ 1ページ・年表を かく', 理科: '教科書を 読んで まとめる 1ページ', 英語: '単語 5こを 3回ずつ', 外国語: '単語 5こを 3回ずつ' };
   var DETAIL = /[0-9０-９一二三四五六七八九十百]|ページ|問|分|回|個|行|ドリル|漢字|計算|音読|プリント|ノート|教科書|単語|まとめ|割合|分数|筆算|算|図|式|字|読み|書き|ワーク|テスト/;
   function vagueAsk(w, raw) {
     var kind = VAGUE_FIELDS[w]; if (!kind) return '';
+    if (kind === 'why') { var wq = window.hsVague ? window.hsVague('why', raw) : ''; return wq ? 'なんで それに したん？ 理由を 教えて（例：テストが あるから・にがてを へらしたいから）' : ''; }
     var v = cut(stripIcon(raw).trim(), 20), t = stripIcon(raw).replace(/[\s　、。,.！!？?…・〜～]/g, ''), n = Array.from(t).length;
     var sm = t.match(SUBJ), sub = sm ? sm[0] : '';
     if (DETAIL.test(t.replace(new RegExp(SUBJ.source, 'g'), ''))) return '';
@@ -654,10 +655,13 @@
       var w = c.waiting; c.waiting = '';
       say(c, 'm', v);
       // 🔎 HSVAGUE_V1/V2 ぼんやりした 答え（「がんばる」「ふつう」など）は、書いた ことばに あわせて 1回だけ 聞きかえす。2回目の 答えは つなげて のこす
+      // HSCONCRETE_V1（12/2 先生の指示）1回で なく、具体を 答えるまで 聞きかえす（前の 答えは つなげて のこす）
       if (VAGUE_FIELDS[w]) {
         c.vq = c.vq || {};
-        if (c.vq[w] && c.vq[w] !== 1) { v = buildText(c.vq[w], v); c.vq[w] = 1; }
-        else if (!c.vq[w]) { var vqA = vagueAsk(w, v); if (vqA) { c.vq[w] = cut(v, 150); c.waiting = w; say(c, 'b', vqA); return; } }
+        var vqA = vagueAsk(w, v);
+        if (vqA) { c.vq[w] = (c.vq[w] && c.vq[w] !== 1) ? cut(buildText(c.vq[w], v), 200) : cut(v, 150); c.waiting = w; say(c, 'b', vqA); return; }
+        if (c.vq[w] && c.vq[w] !== 1) v = buildText(c.vq[w], v);
+        c.vq[w] = 0;
       }
       if (w === 'todo') { c.todoText = cut(v, 300); s.todo = c.todoText; c.step = 'why'; var dk1 = sameRecent('todo', c.todoText); if (dk1 && sameAsk(c, 'todo', c.todoText, dk1)) return; say(c, 'b', react('todo', 'other')); say(c, 'b', SAY.why); }
       else if (w === 'why') { c.whyText = cut(v, 300); s.why = c.whyText; c.step = 'min'; var dk2 = sameRecent('why', c.whyText); if (dk2 && sameAsk(c, 'why', c.whyText, dk2)) return; say(c, 'b', react('why', 'other')); say(c, 'b', SAY.min); }

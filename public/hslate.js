@@ -91,6 +91,7 @@
     if (!minutes) { msg.textContent = '⏱ やった 時間（分）を 数字で 入れてね'; return; }
     if (minutes > cap) { msg.textContent = '⏱ ' + cap + '分までで 入れてね'; return; }
     if (!ref) { msg.textContent = '📝 ふりかえりを 書いてね'; return; }
+    if (window.hsVague) { var vq = window.hsVague('todo', todo) || window.hsVague('why', why) || window.hsVague('aim', aim) || window.hsVague('ref', ref); if (vq) { msg.textContent = vq.replace(/\n/g, ' '); return; } }   // HSCONCRETE_V1
     busy = true;
     var ok = document.getElementById('hlOk'); ok.disabled = true; ok.textContent = '提出中...';
     var s = lateSess(dk) || {};

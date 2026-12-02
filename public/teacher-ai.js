@@ -22,7 +22,7 @@
     { re: /[0-9０-９]+(?:[.．][0-9０-９]+)?[\s　]*(点|％|%|パーセント|位)/, label: '点数・%・順位（数字＋点/%/位）' }];   /* TEISHUTSU_V1 テストの点数・順位は子どもに届く文に書かない */
   function taiNgHits(text) {
     // ZURU_NOTE_V1【ずる？】の 行は 先生だけの メモ（子どもには とどかない）なので しらべない
-    var t = String(text || '').split('\n').filter(function (l) { return !/^\s*[【\[]\s*(ずる|ZURU)/i.test(l); }).join('\n'), hits = [];
+    var t = String(text || '').split('\n').filter(function (l) { return !/^\s*[【\[]\s*(ずる|ZURU|書きなおし|書き直し)/i.test(l); }).join('\n'), hits = [];
     TAI_NG_WORDS.forEach(function (w) { if (w && t.indexOf(w) >= 0 && hits.indexOf(w) < 0) hits.push(w); });
     TAI_NG_PATTERNS.forEach(function (p) { if (p.re.test(t) && hits.indexOf(p.label) < 0) hits.push(p.label); });
     return hits;
@@ -682,6 +682,17 @@ out.push('【目印の種類】');
       out.push('        ・前と 同じ 文 →「前と 同じ ことばに なってたで。今日だけの 気づきを 1つ 書いてな！」');
       out.push('        ・写真が 前と 同じ →「今日 やった ノートの 写真を とってな！」');
       out.push('        せめない・「ずる」「うそ」と 書かない。全体で 60字以内。');
+      // REFLECT_REDO_V1（2026-12-02 先生の指示）ふりかえりとして 意味が ない ものは 差し戻して 書きなおしてもらう
+      out.push('    ※【ふりかえりの 書きなおし】ふりかえりとして 意味が ない ときは、その DAILY の いちばん上の 1行に「【書きなおし】理由（20字くらい）」と書き、2行目から 書きなおしの おねがいを 書く（この 家庭学習は 差し戻しに なる）。あてはまる れい:');
+      out.push('      ・ふりかえり・つぎにくふうすること が 空、または「ない」「なし」「とくにない」「がんばった」「楽しかった」「むずかしかった」「できた」だけ');
+      out.push('      ・なぜ が「ない」、めあて が「がんばる」や 時間だけ（「60分で終わらす」など）');
+      out.push('      ・やったこと が「チャレンジタッチ」「宿題」「勉強」だけで、何の 教科の 何を やったか わからない うえに、ふりかえりにも 中身が ない');
+      out.push('      つけない とき：ふりかえりに 具体（何が できた・できなかった・どの 字・どの 問題・なぜ）が 1つでも あれば つけない。短くても 自分の ことばなら つけない。まよったら つけない。');
+      out.push('      2行目からの 書きなおしの おねがい:');
+      out.push('        ・ほめ言葉から 始めない。せめない。「意味が ない」とは 書かない。');
+      out.push('        ・答えやすい 具体的な 質問を 1〜2つ（れい：「どこが むずかしかった？ どの 字か 教えて！」「チャレンジタッチの 何の 教科を やった？」「つぎは 何を してみる？」）。');
+      out.push('        ・その子の 中身に あわせる（漢字ドリルなら「どの 字が むずかしかった？」）。60字以内。');
+      out.push('      【ずる？】と【書きなおし】の 両方に あてはまる ときは【ずる？】だけ つける。');
     }
     if (want.karte)   out.push('・=== [KARTE:...] === … 阪神マンから本人へのひとこと。子ども向け。');
     if (want.karte) {
@@ -2249,7 +2260,7 @@ var KIND_JA = {
       } else if (w.weak.length) {
         h += '<div class="text-[11px] font-bold text-amber-700 mb-1">△ 念のため確認：「' + esc(w.weak.join('」「')) + '」という言葉が入っています</div>';
       }
-      if (/^\s*[【\[]\s*(ずる|ZURU)/im.test(String(x.body || ''))) h += '<div class="text-[11px] font-black text-rose-800 mb-1 bg-rose-50 border border-rose-200 rounded px-1.5 py-0.5">🔒「【ずる？】」の 行は 先生だけの メモ。子どもには とどきません。公開すると この子は「再チャレンジ」で 差し戻し（公開の 前に 1回 たしかめます）。</div>';   // ZURU_NOTE_V1
+      if (/^\s*[【\[]\s*(ずる|ZURU|書きなおし|書き直し)/im.test(String(x.body || ''))) h += '<div class="text-[11px] font-black text-rose-800 mb-1 bg-rose-50 border border-rose-200 rounded px-1.5 py-0.5">🔒「【ずる？】」の 行は 先生だけの メモ。子どもには とどきません。公開すると この子は「再チャレンジ」で 差し戻し（公開の 前に 1回 たしかめます）。</div>';   // ZURU_NOTE_V1
       h += '<div class="tai-ng text-[11px] font-black text-yellow-800 mb-1 bg-yellow-100 rounded px-1.5 py-0.5" data-id="' + esc(x.id) + '"' + (ng.length ? '' : ' style="display:none"') + '>🟡 子どもには きつく聞こえることば：「' + esc(ng.join('」「')) + '」<div class="font-bold">自動では消していません。前向きな言い方に直してから、チェックを入れて公開してください。</div></div>';
       h += '<textarea class="tai-body w-full border ' + (danger ? 'border-red-300' : 'border-slate-200') + ' rounded p-1.5 text-xs" rows="' +
         Math.min(8, Math.max(2, String(x.body || '').split(NL).length)) + '" data-id="' + esc(x.id) + '">' +
@@ -2407,9 +2418,9 @@ var kidCount = picks.filter(function (x) { return (KIND_JA[x.kind] || {}).to ===
       for (var i = 0; i < byKind.DAILY.length; i++) {
         var it = byKind.DAILY[i];
         // ZURU_CHECK_V1 ずるかも（AIの【ずる？】／機械チェック）は まとめて 返さない。先生が ひらいて たしかめてから 返す
-        var _zr = /^\s*[【\[]\s*(ずる|ZURU)/im.test(String(it.body || '')) || ((window.__ZURU || {})[String(it.refKey)] || []).length > 0;
+        var _zr = /^\s*[【\[]\s*(ずる|ZURU|書きなおし|書き直し)/im.test(String(it.body || '')) || ((window.__ZURU || {})[String(it.refKey)] || []).length > 0;
         // ZURU_SOFT_V1 差し戻すのは AIが【ずる？】と 書いた ものだけ。機械チェックだけの ものは 返さずに のこす（先生が 見て きめる）
-        if (/^\s*[【\[]\s*(ずる|ZURU)/im.test(String(it.body || ''))) { _rej.push(it); continue; }
+        if (/^\s*[【\[]\s*(ずる|ZURU|書きなおし|書き直し)/im.test(String(it.body || ''))) { _rej.push(it); continue; }
         // ZURU_TELL_V1 機械チェックだけの 子は、気になる ところを 書いた コメントで ふつうに 返す（とめない）
         sayPub('家庭学習コメントを返しています... (' + (i + 1) + '/' + byKind.DAILY.length + ')');
         try {
@@ -2427,16 +2438,16 @@ var kidCount = picks.filter(function (x) { return (KIND_JA[x.kind] || {}).to ===
       //   まちがって 差し戻さないよう、名前と わけを 1回だけ 見せて たしかめる（キャンセルなら 返さずに のこす）。
       if (_rej.length) {
         var _lines = _rej.map(function (x) {
-          var why = []; try { var m = String(x.body || '').match(/^\s*[【\[]\s*(?:ずる|ZURU)[^】\]]*[】\]]\s*(.*)$/im); if (m && m[1]) why.push('AI：' + m[1]); } catch (_e) {}
+          var why = []; try { var m = String(x.body || '').match(/^\s*[【\[]\s*(?:ずる|ZURU|書きなおし|書き直し)[^】\]]*[】\]]\s*(.*)$/im); if (m && m[1]) why.push('AI：' + m[1]); } catch (_e) {}
           try { (window.__ZURU || {})[String(x.refKey)] && why.push.apply(why, window.__ZURU[String(x.refKey)]); } catch (_e) {}
-          return '・' + (x.targetName || x.refKey) + '（' + (why.join('／') || 'ずるかも') + '）';
+          return '・' + (x.targetName || x.refKey) + '（' + (/^\s*[【\[]\s*(書きなおし|書き直し)/m.test(String(x.body || '')) ? '書きなおし：' : '') + (why.join('／') || 'ずるかも') + '）';
         });
-        var _go = false; try { _go = window.confirm('ずるかもの ' + _rej.length + '人を、再チャレンジの コメントを つけて 差し戻します。\n（ごほうびなし・先生PJの 練習試合も ひらかない）\n\n' + _lines.join('\n') + '\n\nOK＝差し戻す ／ キャンセル＝返さずに のこす（あとで 📋振り返り一覧で）'); } catch (_e) { _go = false; }
+        var _go = false; try { _go = window.confirm('ずるかも・ふりかえりの 書きなおしの ' + _rej.length + '人を、再チャレンジの コメントを つけて 差し戻します。\n（ごほうびなし・先生PJの 練習試合も ひらかない）\n\n' + _lines.join('\n') + '\n\nOK＝差し戻す ／ キャンセル＝返さずに のこす（あとで 📋振り返り一覧で）'); } catch (_e) { _go = false; }
         if (_go) {
           for (var k2 = 0; k2 < _rej.length; k2++) {
             var it2 = _rej[k2];
             sayPub('差し戻しています... (' + (k2 + 1) + '/' + _rej.length + ')');
-            var cm = String(it2.body || '').split('\n').filter(function (l) { return !/^\s*[【\[]\s*(ずる|ZURU)/i.test(l); }).join('\n').trim();
+            var cm = String(it2.body || '').split('\n').filter(function (l) { return !/^\s*[【\[]\s*(ずる|ZURU|書きなおし|書き直し)/i.test(l); }).join('\n').trim();
             if (!cm) cm = 'もう一回 チャレンジしよう！ 何を・どこまで・何分 やったか、自分の ことばで 書いてね。';
             try {
               var rr2 = await fetch('/api/teacher/homework/' + encodeURIComponent(it2.refKey) + '/return', {

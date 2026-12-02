@@ -7,6 +7,28 @@
 
 <script>
 // FURIGANA_ALL_V2 ふりがな（ruby）を のぞいた 文字（ふりがな ONでも 文字の 判定が かわらない ように）
+// HSCONCRETE_V1（2026-12-02 先生の指示）「ない」「がんばる」など ぼんやりした 答えでは 出せない。具体を 書くまで 聞きかえす
+window.hsVague=function(kind,text){try{
+  var t=String(text||'').replace(/^[☀⛅☁☔🌧️\s]+/,'').replace(/[\s　、。,.！!？?…・〜～ー\-「」『』()（）]/g,'');
+  var n=Array.from(t).length;
+  var V=/^(ない|無い|なし|無し|ナシ|ナイ|とくにない|特にない|とくになし|特になし|とくにありません|特にありません|ありません|べつに|別に|わからない|分からない|わかんない|なんとなく|ふつう|普通|ふつうだった|普通だった|まあまあ|がんばる|頑張る|がんばります|頑張ります|がんばった|頑張った|できた|できました|出来た|よかった|良かった|たのしかった|楽しかった|むずかしかった|難しかった|むずかった|つかれた|疲れた|おわった|終わった|やった|した|ok|OK|はい|いいえ|なにもない|何もない|とくに|特に|べつにない|別にない|ないです|なしです)+$/;
+  var Q={todo:'✏️ やったことを くわしく 書こう。何の 教科の 何を やった？\n例：チャレンジタッチの 算数「割合」を 2回／漢字ドリル 53ページ',
+         why:'🤔「なぜ」を くわしく 書こう。どうして その 勉強に したの？\n例：テストが あるから／にがてな 漢字を へらしたいから',
+         aim:'🎯 めあてを くわしく 書こう。何を どこまで できるように する？\n例：まちがえた 漢字を 3つ 書けるように する',
+         ref:'📝 ふりかえりを くわしく 書こう。どこが むずかしかった？ どこが できた？\n例：「潮」の 字が むずかしかった／計算が 10問中 9問 できた',
+         next:'🚀 つぎに くふうする ことを くわしく 書こう。つぎは 何を してみる？\n例：まちがえた 字を 3回ずつ 書く'};
+  if(!Q[kind])return '';
+  if(!n)return Q[kind];
+  if(kind==='todo'&&/^(チャレンジタッチ|チャレタ|チャレンジ|タブレット|タッチ|宿題|しゅくだい|勉強|べんきょう|ドリル|自主学習|自学|じしゅがくしゅう|プリント|ワーク|スマイルゼミ|進研ゼミ|くもん|公文)$/.test(t))return '✏️「'+t+'」で 何の 教科の 何を やった？ くわしく 書いてね。\n例：'+t+'の 算数「割合」を 2回／国語の 漢字 10こ';
+  if(kind==='aim'){var r=t.replace(/[0-9０-９]+分(くらい|ぐらい|ほど|いじょう|以上)?(で|まで|は|を|に|の|間|かん)?/g,'').replace(/(終わらす|終わらせる|おわらす|おわらせる|やる|やりきる|がんばる|頑張る|集中する|しゅうちゅうする|集中|する|ぜんぶ|全部|できる|やりとげる)/g,'');if(Array.from(r).length<2)return '🎯 時間の ほかに、何が できるように なりたい？ 何を どこまで やる？\n例：まちがえた 漢字を 3つ 書けるように する／割合の 問題を 5問 とく';}
+  if(V.test(t)||n<=2){
+    if(kind==='ref'&&/むずかし|難し|むずかっ/.test(t))return '📝 どこが むずかしかった？ どの 問題・どの 字か 書いてね。\n例：「潮」の 字／わり算の 3問目';
+    if(kind==='ref'&&/たのし|楽し|よかっ|良かっ|できた|出来た/.test(t))return '📝 何が できた？ どこが よかった？ くわしく 書いてね。\n例：前に まちがえた「磁」が 書けた';
+    if(kind==='aim'&&/がんば|頑張/.test(t))return '🎯 何を がんばる？ 何を どこまで できるように する？\n例：まちがえた 漢字を 3つ 書けるように する';
+    return Q[kind];
+  }
+  return '';
+}catch(e){return ''}};
 window.__plainText=function(el){try{if(!el)return '';if(!el.querySelector||!el.querySelector('rt'))return el.textContent||'';var c=el.cloneNode(true);c.querySelectorAll('rt,rp').forEach(function(x){x.remove()});return c.textContent||'';}catch(e){return (el&&el.textContent)||''}};
 /* GLOBAL_CLAMP */
 function clamp(v,min,max){ return Math.max(min, Math.min(max, v)); }
@@ -45706,6 +45728,11 @@ async function hsSubmitAndExport(){
     const endWeather = String(sess.endWeather || "sun");
     const weatherReason = String(sess.weatherReason || '').trim();
     const nextImprove = String(sess.nextImprove || '').trim();
+    // HSCONCRETE_V1 ぼんやりした 答えでは 出せない（具体を 書くまで）。阪神マンの チャットは チャットの 中で 聞きかえす
+    if (window.__hsVia !== 'hschat' && window.hsVague) {
+      const _vq = window.hsVague('todo', todo) || window.hsVague('why', why) || window.hsVague('aim', aim) || window.hsVague('ref', weatherReason) || window.hsVague('next', nextImprove);
+      if (_vq) { _hsStop('vague', _vq + '\n\n書きなおしてから もう一度 出してね。'); return; }
+    }
     const parentComment = String((document.getElementById('hsParentComment') || {value:''}).value || sess.parentComment || '').trim();
 
     const rest = hsIsRestDay(dayKey);
@@ -56814,6 +56841,6 @@ async function _checkContactBadge(){
 })();
 
 </script>
-<script src="/static/furigana.js?v=2" defer></script>
+<script src="/static/furigana.js?v=3" defer></script>
 </body>
 </html>

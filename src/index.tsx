@@ -7127,7 +7127,7 @@ app.post('/api/teacher/homework/:id/return', async (c) => {
   //     戻すと同じごほうびを二重に受け取れてしまう。
   const editOnly = (body && body.editOnly === true)
   // ZURU_CHECK_V1 AIの「【ずる？】…」の 行は 先生だけの メモ。子どもに 届く 文からは かならず 消す
-  const comment = String(body.comment || '').split('\n').filter((l: string) => !/^\s*[【\[]\s*(ずる|ZURU)/i.test(l)).join('\n').trim().slice(0, 500)
+  const comment = String(body.comment || '').split('\n').filter((l: string) => !/^\s*[【\[]\s*(ずる|ZURU|書きなおし|書き直し)/i.test(l)).join('\n').trim().slice(0, 500)
   // ↩ HW_REJECT_V1（2026-11-12 先生の指示）差し戻し：ずる など。出していない のと 同じ あつかい。
   //   ・返却あつかい（returned_at）に して 一覧から 消すが、rejected_at を つける
   //   ・ごほうびなし（先生ボーナスに 入らない／reward_claimed=1 で 受け取りも とめる）
@@ -11630,7 +11630,7 @@ app.get('/', async (c) => {
       t = t.replace('</body>', '<script src="/weekref2.js?v=2"></script></body>')
       // 💬 HSCHAT_V1 阪神マンと はじめる家庭学習（対話で すすめる入口・タイマー・振り返り → いつもの提出）。中身は public/hschat.js。
       // ✍️ HSSIGN_V1 対話にサポーターのサイン（hschat.js v=2）／🗣 HSTALK_V1 受け止め・前の自分・もう一歩（hschat.js v=4）／▶ READY_V1 スタートの前に聞く（v=5）／💬 HSWEEKCHAT_V1 阪神マンとふりかえる（週の振り返りを対話で）。中身は public/hsweekchat.js。
-      t = t.replace('</body>', '<script src="/pjgift.js?v=9"></script><script src="/coinlog.js?v=1"></script><script src="/jpmap.js?v=1"></script><script src="/hsextra.js?v=1"></script><script src="/hscheck.js?v=4"></script><script src="/sakanobori.js?v=2"></script><script src="/hsredo.js?v=6"></script><script src="/hslate.js?v=2"></script><script src="/missiontop.js?v=6"></script><script src="/hsadvice.js?v=4"></script><script src="/chitosele.js?v=1"></script><script src="/manabi-nav.js?v=1"></script><script src="/hschat.js?v=17"></script><script src="/hsweekchat.js?v=2"></script></body>')
+      t = t.replace('</body>', '<script src="/pjgift.js?v=9"></script><script src="/coinlog.js?v=1"></script><script src="/jpmap.js?v=1"></script><script src="/hsextra.js?v=1"></script><script src="/hscheck.js?v=4"></script><script src="/sakanobori.js?v=2"></script><script src="/hsredo.js?v=7"></script><script src="/hslate.js?v=3"></script><script src="/missiontop.js?v=6"></script><script src="/hsadvice.js?v=4"></script><script src="/chitosele.js?v=1"></script><script src="/manabi-nav.js?v=1"></script><script src="/hschat.js?v=18"></script><script src="/hsweekchat.js?v=2"></script></body>')
       // 📮 TEISHUTSU_V1 提出状況のアドバイス（今週の家庭学習の一言・📮まだの提出物）。中身は public/teishutsu.js（hschat.js の対話の最初にも一言）。
       t = t.replace('</body>', '<script src="/teishutsu.js?v=1"></script></body>')
       // ===== hs-photo-submit-20260911 =====
@@ -18898,8 +18898,8 @@ function _faKarteGraphs(d){
     })();
     </script>
     <script src="/drillpark.js?v=1"></script>
-    <script src="/teacher-ai.js?v=37"></script>
-    <script src="/teibako.js?v=11"></script><!-- MINNA_FURI_V1 📋振り返り一覧 -->
+    <script src="/teacher-ai.js?v=38"></script>
+    <script src="/teibako.js?v=12"></script><!-- MINNA_FURI_V1 📋振り返り一覧 -->
     <script src="/ai-flow.js?v=1"></script><!-- AIFLOW_V1 🧵 先週までの流れ -->
     <script src="/portfolio.js?v=15"></script><!-- PORTFOLIO_V1 📸 成果物 -->
     <script src="/karte-shinbun.js?v=19"></script><!-- SHINBUN_V1 📰 道しるべ新聞（karte-michi より前に） -->

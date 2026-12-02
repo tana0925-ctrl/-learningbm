@@ -15,7 +15,10 @@
   var SKIP_TAG = { SCRIPT: 1, STYLE: 1, TEXTAREA: 1, INPUT: 1, SELECT: 1, OPTION: 1, RUBY: 1, RT: 1, RP: 1, CODE: 1, SVG: 1, CANVAS: 1 };
   var on = false, tok = null, loading = false, cache = new Map(), obs = [], queue = new Set(), timer = null;
 
-  function getPref() { try { var p = window.getPlayer && window.getPlayer(); if (p && p.settings && typeof p.settings.furigana === 'boolean') return p.settings.furigana; } catch (e) {} try { return localStorage.getItem(KEY) === '1'; } catch (e) { return false; } }
+  // FURIGANA_NOCLASS_V1（12/2 先生の指示）クラスに 入って いない 子は、自分で えらぶまで ON
+  var defOn = false;
+  function rawPref() { try { var p = window.getPlayer && window.getPlayer(); if (p && p.settings && typeof p.settings.furigana === 'boolean') return p.settings.furigana; } catch (e) {} try { var v = localStorage.getItem(KEY); if (v === '1' || v === '0') return v === '1'; } catch (e) {} return null; }
+  function getPref() { var v = rawPref(); return v === null ? defOn : v; }
   function setPref(v) {
     try { localStorage.setItem(KEY, v ? '1' : '0'); } catch (e) {}
     try { var p = window.getPlayer && window.getPlayer(); if (p) { p.settings = p.settings || {}; p.settings.furigana = !!v; if (typeof saveData === 'function') saveData(); } } catch (e) {}
@@ -154,8 +157,15 @@
   var css = document.createElement('style');
   css.textContent = '.lbm-furi ruby{ruby-position:over}.lbm-furi rt{font-size:.5em;font-weight:700;opacity:.85;line-height:1;letter-spacing:0;font-style:normal}#trainingQuestion,#battleQuestion,#gymQuizQuestion{line-height:1.9}';
   document.head.appendChild(css);
+  var classChecked = false;
   function init() {
     drawBtn(); attach();
+    if (rawPref() === null && !classChecked) {
+      classChecked = true;
+      fetch('/api/student/class-info', { credentials: 'include' }).then(function (r) { return r.ok ? r.json() : null; }).then(function (j) {
+        if (j && j.ok && !j.class) { defOn = true; drawBtn(); if (rawPref() === null && !on && !loading) setOn(true, false); }
+      }).catch(function () {});
+    }
     if (getPref() && !on && !loading) setOn(true, false);
   }
   setTimeout(init, 1500); setTimeout(init, 5000);
