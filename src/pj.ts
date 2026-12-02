@@ -367,7 +367,7 @@ export function installPj(app: any, d: Deps) {
     // ⚡ 選手データの 版は、いちど 合っていたら この サーバの あいだ 10分は 見なおさない。のこりは 同時に しらべる
     const needCat = !!m && !(_catOk === String(m.v) && Date.now() - _catAt < 600000)
     const [cv, L] = await Promise.all([needCat ? catVer(c.env) : Promise.resolve(m ? String(m.v) : ''), load(c.env, w.sid), ensureMgr(c.env)])
-    if (m && cv !== String(m.v)) return { res: c.json({ ok: false, error: 'import', test: !!w.test, parts: m.parts }) }
+    if (m && cv !== String(m.v)) return { res: c.json({ ok: false, error: 'import', test: !!w.test, teacher: !!w.teacher, parts: m.parts }) }
     if (m && needCat) { _catOk = String(m.v); _catAt = Date.now() }
     const ctx = await dayCtx(c, w, L.st)
     return { w, st: L.st, ver: L.ver, ctx }
