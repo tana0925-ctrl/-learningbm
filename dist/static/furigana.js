@@ -96,6 +96,25 @@
     while (pend.length && Date.now() - t0 < 25) { var n = pend.shift(); if (n.isConnected) wrapNode(n); }
     if (pend.length) setTimeout(work, 15); else working = false;
   }
+  var hot = new WeakMap();   // 何回も 書きかえられる 場所（時計・カウントダウンなど）は ふりがなを やめる（ちらつき・むげんループ よけ）
+  function hotGuard(n) {
+    try {
+      var el = n.nodeType === 1 ? n : n.parentNode; if (!el || el === document.body) return false;
+      var now = Date.now(), h = hot.get(el) || { t: now, c: 0 };
+      if (now - h.t > 10000) { h.t = now; h.c = 0 }
+      h.c++; hot.set(el, h);
+      if (h.c > 12) { el.setAttribute('data-nofuri', '1'); unwrapAll(el); return true }
+    } catch (e) {}
+    return false;
+  }
+  function flushNow() {
+    if (!on || !tok) { queue.clear(); return; }
+    var q = Array.from(queue); queue.clear();
+    q.forEach(function (n) { if (n.isConnected && !hotGuard(n)) scan2(n); });
+    var t0 = Date.now();
+    while (pend.length && Date.now() - t0 < 30) { var n = pend.shift(); if (n.isConnected) wrapNode(n); }
+    if (pend.length && !working) { working = true; setTimeout(work, 0); }
+  }
   function flush() { timer = null; if (!on || !tok) { queue.clear(); return; } var q = Array.from(queue); queue.clear(); q.forEach(function (n) { if (n.isConnected) scan2(n); }); if (!working && pend.length) { working = true; work(); } }
   function attach() {
     if (document.body.__furiObs) return;
@@ -107,7 +126,9 @@
       });
       // 漢字の 問題に かわったら、問題の 場所に つけた ふりがなを はずす
       AREAS.forEach(function (sel) { if (kanjiQuiz(sel)) { var el = document.querySelector(sel); if (el && el.querySelector('span.lbm-furi')) unwrapAll(el); } });
-      if (!timer) timer = setTimeout(flush, 40);
+      // FURIGANA_NOBLINK_V3（12/3 子どもの 声「キャラが 点滅する」）画面が かわったら、絵が でる 前（同じ フレーム）に ふりがなを つける。
+      //   まえは 40ms あとに つけて いたので、文字の 高さが かわって 絵が 上下に ゆれ、点滅して 見えた
+      flushNow();
     });
     mo.observe(document.body, { childList: true, subtree: true, characterData: true });
     document.body.__furiObs = mo;
