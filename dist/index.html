@@ -37,7 +37,7 @@ function clamp(v,min,max){ return Math.max(min, Math.min(max, v)); }
 var MONSTERS = window.MONSTERS || [];
 window.MONSTERS = MONSTERS;
 </script>
-<script src="/mon/list.js?v=1714"></script>
+<script src="/mon/list.js?v=1716"></script>
 <script src="/mon/shiny.js"></script>
 <script>/* MON_IMG_V1 キャラの絵の受け皿。絵があれば絵、無ければ絵文字。 */
 (function(){
@@ -10553,6 +10553,29 @@ MONSTERS.push({
     ],
     desc: 'ギザギザの 歯の 口から まっかな ほのおを はく ドラゴン。1年の かんじの 森で 5回 続けて 勝った 強い 人の 前にだけ あらわれる。長い しっぽで かんじを 書くらしい。'
 });
+// === DRAGARI_KUWA_V1（2026-12-04）クラスの子が かいた 絵 → ドラガリドラゴン（1712：2年漢字 5連勝〜30%）・さいきょうくわがた（1713：3年じしゃく 5連勝〜30%）===
+MONSTERS.push({
+    id: 1712, name: 'ドラガリドラゴン', sprite: '🐲',
+    hp: 310, atk: 80, def: 54, spd: 56, buff: 'attack', elementType: 'dragon',
+    stage: 1, evoLevel: null, nextId: null, gacha: false, artBy: null,
+    skills: [
+        { name: 'ドラガリバイト', type: 'normal', pow: 15, acc: 0.97, element: 'dragon', desc: '' },
+        { name: 'にじいろファイア', type: 'heavy', pow: 34, acc: 0.75, element: 'fire', desc: '' },
+        { name: 'ツノぶんまわし', type: 'unique', pow: 19, acc: 0.9, effect: 'aoe', element: 'dragon', desc: '全体攻撃' }
+    ],
+    desc: '青い 大きな 口に トゲトゲの 歯が ずらり。赤と みどりの ほのおを はき、大きな 赤い ツノを ふりまわす。2年の かんじの 森で 5回 続けて 勝った 人の 前に あらわれる。'
+});
+MONSTERS.push({
+    id: 1713, name: 'さいきょうくわがた', sprite: '🪲',
+    hp: 260, atk: 86, def: 70, spd: 44, buff: 'defense', elementType: 'bug',
+    stage: 1, evoLevel: null, nextId: null, gacha: false, artBy: null,
+    skills: [
+        { name: 'ハサミはさみ', type: 'normal', pow: 16, acc: 0.96, element: 'bug', desc: '' },
+        { name: 'さいきょうギロチン', type: 'heavy', pow: 36, acc: 0.72, element: 'bug', desc: '' },
+        { name: 'こうらガード', type: 'unique', pow: 0, acc: 1.0, effect: 'buff_def', desc: '守りを 上げる' }
+    ],
+    desc: 'まっくろで かたい からだの クワガタ。大きな ハサミで なんでも はさむ。せなかの オレンジの もようが 光ると 本気の しるし。'
+});
 // === HONE_V1 ホネドラゴン（1710）→ Lv40で ホネゴジラ（1711）。クラスの子が かいた 絵。入手: 九九の野生で 10連勝〜 30%（HONE_KUKU_V1）===
 MONSTERS.push({
     id: 1710, name: 'ホネドラゴン', sprite: '🦴',
@@ -19445,9 +19468,12 @@ try{
             const __noForced = !(battle && battle.forcedEncounter && battle.forcedEncounter.enemyId);
             const __notFriend = !(battle && (battle.friendGym || battle.friendCodeKey));
             if (__noForced && __notFriend) {
+                // DRAGARI_KUWA_V1 2年漢字で 5連勝〜: ドラガリドラゴン 30% ／ 3年じしゃくで 5連勝〜: さいきょうくわがた 30%
+                const __ar2 = String((battle && battle.pveArea) || (typeof selectedPvEAreaId !== 'undefined' ? selectedPvEAreaId : '')), __area = __ar2;
+                if (__ws >= 5 && __ar2 === 'j2-kanji' && Math.random() < 0.30) __streakEncounterId = 1712;
+                else if (__ws >= 5 && __ar2 === 'r3-magnet' && Math.random() < 0.30) __streakEncounterId = 1713;
                 // HONE_KUKU_V1（2026-12-02 先生の指示）九九の 野生で 10連勝〜: ホネドラゴン 30%（ほかの レアより 先）
-                const __area = String((battle && battle.pveArea) || (typeof selectedPvEAreaId !== 'undefined' ? selectedPvEAreaId : ''));
-                if (__ws >= 10 && (__area === 'kuku' || __area === 'm2-kuku') && Math.random() < 0.30) __streakEncounterId = 1710;
+                else if (__ws >= 10 && (__ar2 === 'kuku' || __ar2 === 'm2-kuku') && Math.random() < 0.30) __streakEncounterId = 1710;
                 else
                 // GIDORA_V1 1年漢字（かんじの広場・1年漢字の森）で 5連勝〜: ギドラドラゴン 30%
                 if (__ws >= 5 && String((battle && battle.pveArea) || (typeof selectedPvEAreaId !== 'undefined' ? selectedPvEAreaId : '')) === 'j1-kanji' && Math.random() < 0.30) __streakEncounterId = 1709;
