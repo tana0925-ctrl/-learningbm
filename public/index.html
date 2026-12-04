@@ -37,7 +37,7 @@ function clamp(v,min,max){ return Math.max(min, Math.min(max, v)); }
 var MONSTERS = window.MONSTERS || [];
 window.MONSTERS = MONSTERS;
 </script>
-<script src="/mon/list.js?v=1716"></script>
+<script src="/mon/list.js?v=1718"></script>
 <script src="/mon/shiny.js"></script>
 <script>/* MON_IMG_V1 キャラの絵の受け皿。絵があれば絵、無ければ絵文字。 */
 (function(){
@@ -10553,6 +10553,24 @@ MONSTERS.push({
     ],
     desc: 'ギザギザの 歯の 口から まっかな ほのおを はく ドラゴン。1年の かんじの 森で 5回 続けて 勝った 強い 人の 前にだけ あらわれる。長い しっぽで かんじを 書くらしい。'
 });
+// === KIDS1204_V1（2026-12-04）クラスの子が かいた 絵。名前は 仮（子どもが きめたら かえる）===
+//   ムカワニ（1714）→Lv18 ムカワニガード（1715）→Lv36 ムカワニドラゴン（1716）：かけ算の森（奥地・最深部）
+//   ムツメニコ（1717）：2けた足し算の平原（奥地・最深部） ／ モヨウウオ（1718）：わり算の野原（奥地・最深部）
+MONSTERS.push({ id: 1714, name: 'ムカワニ', sprite: '🐊', hp: 90, atk: 30, def: 26, spd: 34, buff: 'speed', elementType: 'ground', stage: 1, evoLevel: 18, nextId: 1715, gacha: false, artBy: null,
+    skills: [ { name: 'ちびガブリ', type: 'normal', pow: 12, acc: 0.98, element: 'ground', desc: '' }, { name: 'あしあしダッシュ', type: 'heavy', pow: 22, acc: 0.85, element: 'ground', desc: '' }, { name: 'すばやさアップ', type: 'unique', pow: 0, acc: 1.0, effect: 'buff_spd', desc: '素早さを 上げる' } ],
+    desc: 'あしが たくさん ある 小さな ワニ。ちょこちょこ 走るのが とくい。かけ算の 森で 九九を となえながら くらしている。' });
+MONSTERS.push({ id: 1715, name: 'ムカワニガード', sprite: '🐊', hp: 170, atk: 52, def: 50, spd: 42, buff: 'defense', elementType: 'grass', stage: 2, evoLevel: 36, nextId: 1716, gacha: false, artBy: null,
+    skills: [ { name: 'ギザギザかみつき', type: 'normal', pow: 14, acc: 0.97, element: 'grass', desc: '' }, { name: 'トゲせなかアタック', type: 'heavy', pow: 28, acc: 0.8, element: 'grass', desc: '' }, { name: 'みどりのよろい', type: 'unique', pow: 0, acc: 1.0, effect: 'buff_def', desc: '守りを 上げる' } ],
+    desc: 'ムカワニが 進化した すがた。せなかの なみなみの トゲで 身を まもる。ながい 口には するどい 歯が ならぶ。' });
+MONSTERS.push({ id: 1716, name: 'ムカワニドラゴン', sprite: '🐉', hp: 320, atk: 84, def: 66, spd: 52, buff: 'attack', elementType: 'water', stage: 3, evoLevel: null, nextId: null, gacha: false, artBy: null,
+    skills: [ { name: 'アクアバイト', type: 'normal', pow: 16, acc: 0.96, element: 'water', desc: '' }, { name: 'だいかいりゅうウェーブ', type: 'heavy', pow: 35, acc: 0.74, element: 'water', desc: '' }, { name: 'しっぽの うずまき', type: 'unique', pow: 20, acc: 0.9, effect: 'aoe', element: 'water', desc: '全体攻撃' } ],
+    desc: 'ムカワニガードが 最後に 進化した すがた。大きな ひれで 海を およぎ、ながい しっぽで うずまきを おこす。' });
+MONSTERS.push({ id: 1717, name: 'ムツメニコ', sprite: '👀', hp: 140, atk: 36, def: 44, spd: 40, buff: 'defense', elementType: 'psychic', stage: 1, evoLevel: null, nextId: null, gacha: false, artBy: null,
+    skills: [ { name: 'にこにこタックル', type: 'normal', pow: 12, acc: 0.98, element: 'psychic', desc: '' }, { name: 'むっつの まなざし', type: 'heavy', pow: 26, acc: 0.82, element: 'psychic', desc: '' }, { name: 'ぜんぶ みえてる', type: 'unique', pow: 0, acc: 1.0, effect: 'buff_def', desc: '守りを 上げる' } ],
+    desc: '目が 6つ ある まるい ふしぎな いきもの。いつも にこにこ わらっている。6つの 目で 足し算の まちがいを すぐ 見つける。' });
+MONSTERS.push({ id: 1718, name: 'モヨウウオ', sprite: '🐟', hp: 150, atk: 38, def: 40, spd: 44, buff: 'speed', elementType: 'water', stage: 1, evoLevel: null, nextId: null, gacha: false, artBy: null,
+    skills: [ { name: 'ぷかぷかタックル', type: 'normal', pow: 12, acc: 0.98, element: 'water', desc: '' }, { name: 'もようフラッシュ', type: 'heavy', pow: 26, acc: 0.82, element: 'water', desc: '' }, { name: 'しずかに およぐ', type: 'unique', pow: 0, acc: 1.0, effect: 'buff_spd', desc: '素早さを 上げる' } ],
+    desc: '体に 大きな しまの 形の もようが ある 魚。もようは 1ぴきずつ ちがうらしい。わり算の 野原の 池で のんびり およいでいる。' });
 // === DRAGARI_KUWA_V1（2026-12-04）クラスの子が かいた 絵 → ドラガリドラゴン（1712：2年漢字 5連勝〜30%）・さいきょうくわがた（1713：3年じしゃく 5連勝〜30%）===
 MONSTERS.push({
     id: 1712, name: 'ドラガリドラゴン', sprite: '🐲',
@@ -10629,12 +10647,12 @@ const WILD_AREA_POOLS = {
     'j1-kanji':   { 1: [NW(14), NW(16)],       2: [NW(15), NW(17)],         3: [NW(18), NW(36)] },
 
     // === 小2 ===
-    'm2-add2':    { 1: [NW(0), NW(3)],         2: [NW(1), NW(4)],           3: [NW(2), NW(10)] },
+    'm2-add2':    { 1: [NW(0), NW(3)],         2: [NW(1), NW(4), 1717],     3: [NW(2), NW(10), 1717] },   // KIDS1204_V1
     'j2-kanji':   { 1: [NW(11), NW(33)],       2: [NW(12), NW(34)],         3: [NW(13), NW(35)] },
 
     // === 小3 ===
-    'm3-mul1':    { 1: [NW(7), NW(5)],         2: [NW(8), NW(6)],           3: [NW(9), NW(32)] },
-    'm3-div0':    { 1: [NW(3), NW(27)],        2: [NW(4), NW(28)],          3: [NW(10), NW(30)] },
+    'm3-mul1':    { 1: [NW(7), NW(5)],         2: [NW(8), NW(6), 1714],     3: [NW(9), NW(32), 1714] },   // KIDS1204_V1
+    'm3-div0':    { 1: [NW(3), NW(27)],        2: [NW(4), NW(28), 1718],    3: [NW(10), NW(30), 1718] },   // KIDS1204_V1
     'j3-kotowaza':{ 1: [NW(14), NW(11)],       2: [NW(15), NW(12)],         3: [NW(36), NW(13)] },
     's3-map':     { 1: [NW(19), NW(22)],       2: [NW(20), NW(23)],         3: [NW(21), NW(26)] },
     'r3-magnet':  { 1: [NW(16), NW(33)],       2: [NW(17), NW(34)],         3: [NW(18), NW(35)] },
