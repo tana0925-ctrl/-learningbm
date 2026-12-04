@@ -10575,13 +10575,13 @@ MONSTERS.push({ id: 1717, name: 'ムツメニコ', sprite: '👀', hp: 140, atk:
 MONSTERS.push({ id: 1718, name: 'モヨウウオ', sprite: '🐟', hp: 150, atk: 38, def: 40, spd: 44, buff: 'speed', elementType: 'water', stage: 1, evoLevel: null, nextId: null, gacha: false, artBy: null,
     skills: [ { name: 'ぷかぷかタックル', type: 'normal', pow: 12, acc: 0.98, element: 'water', desc: '' }, { name: 'もようフラッシュ', type: 'heavy', pow: 26, acc: 0.82, element: 'water', desc: '' }, { name: 'しずかに およぐ', type: 'unique', pow: 0, acc: 1.0, effect: 'buff_spd', desc: '素早さを 上げる' } ],
     desc: '体に 大きな しまの 形の もようが ある 魚。もようは 1ぴきずつ ちがうらしい。わり算の 野原の 池で のんびり およいでいる。' });
-// === DRAGARI_KUWA_V1（2026-12-04）クラスの子が かいた 絵 → ドラガリドラゴン（1712：2年漢字 5連勝〜30%）・さいきょうくわがた（1713：3年じしゃく 5連勝〜30%）===
+// === DRAGARI_KUWA_V1（2026-12-04）クラスの子が かいた 絵 → トラガリドラゴン（1712：2年漢字 5連勝〜30%）・さいきょうくわがた（1713：3年じしゃく 5連勝〜30%）===
 MONSTERS.push({
-    id: 1712, name: 'ドラガリドラゴン', sprite: '🐲',
+    id: 1712, name: 'トラガリドラゴン', sprite: '🐲',
     hp: 310, atk: 80, def: 54, spd: 56, buff: 'attack', elementType: 'dragon',
     stage: 1, evoLevel: null, nextId: null, gacha: false, artBy: null,
     skills: [
-        { name: 'ドラガリバイト', type: 'normal', pow: 15, acc: 0.97, element: 'dragon', desc: '' },
+        { name: 'トラガリバイト', type: 'normal', pow: 15, acc: 0.97, element: 'dragon', desc: '' },
         { name: 'にじいろファイア', type: 'heavy', pow: 34, acc: 0.75, element: 'fire', desc: '' },
         { name: 'ツノぶんまわし', type: 'unique', pow: 19, acc: 0.9, effect: 'aoe', element: 'dragon', desc: '全体攻撃' }
     ],
@@ -19492,7 +19492,7 @@ try{
             const __noForced = !(battle && battle.forcedEncounter && battle.forcedEncounter.enemyId);
             const __notFriend = !(battle && (battle.friendGym || battle.friendCodeKey));
             if (__noForced && __notFriend) {
-                // DRAGARI_KUWA_V1 2年漢字で 5連勝〜: ドラガリドラゴン 30% ／ 3年じしゃくで 5連勝〜: さいきょうくわがた 30%
+                // DRAGARI_KUWA_V1 2年漢字で 5連勝〜: トラガリドラゴン 30% ／ 3年じしゃくで 5連勝〜: さいきょうくわがた 30%
                 const __ar2 = String((battle && battle.pveArea) || (typeof selectedPvEAreaId !== 'undefined' ? selectedPvEAreaId : '')), __area = __ar2;
                 if (__ws >= 5 && __ar2 === 'j2-kanji' && Math.random() < 0.30) __streakEncounterId = 1712;
                 else if (__ws >= 5 && __ar2 === 'r3-magnet' && Math.random() < 0.30) __streakEncounterId = 1713;
