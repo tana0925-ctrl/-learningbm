@@ -129,6 +129,7 @@
     }
     busy = false;
     try { hsRender(); } catch (e) {}
+    try { window.dispatchEvent(new Event('hslate-done')); } catch (e) {}
     render();
   }
   function hook() {

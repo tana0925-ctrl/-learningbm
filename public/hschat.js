@@ -1008,6 +1008,17 @@
     if (x.w === 'm') return '<div class="hc-row me"><div class="hc-b">' + esc(x.t) + '</div></div>';
     return '<div class="hc-row bot"><span class="hc-face">' + face() + '</span><div class="hc-b">' + esc(x.t) + '</div></div>';
   }
+  // HSLATE_CHAT_V1（12/4 先生「まだ 出せないって 言ってる」）阪神マンの チャットからも 前の日の 分を おくれて 出せる ボタン
+  function lateHtml() {
+    try {
+      var L = (window.HSLATE && window.HSLATE.missing) ? window.HSLATE.missing() : [];
+      if (!L.length) return '';
+      var md = function (dk) { var a = String(dk).split('-'); return Number(a[1]) + '/' + Number(a[2]); };
+      return '<div class="hc-row bot"><span class="hc-face">' + face() + '</span><div class="hc-b">📮 まだ 出して へん 家庭学習が あるで！ おうちで やった 分は、学校の 時間でも ここから おくれて 出せるで（ごほうびは 半分）。<div style="margin-top:6px">'
+        + L.map(function (dk) { return '<button type="button" class="hc-btn main" style="margin:3px 0;width:100%" onclick="window.HSLATE&&window.HSLATE.open(\'' + dk + '\')">⏰ ' + md(dk) + ' の 分を おくれて 出す</button>'; }).join('') + '</div></div></div>';
+    } catch (e) { return ''; }
+  }
+  try { window.addEventListener('hslate-done', function () { try { draw(); } catch (e) {} }); } catch (e) {}
   function btns(list, cls) {
     return '<div class="hc-ch ' + (cls || '') + '">' + list.map(function (b, i) { return '<button type="button" class="hc-btn ' + (b.cls || '') + '" data-i="' + i + '">' + esc(b.label) + '</button>'; }).join('') + '</div>';
   }
@@ -1020,14 +1031,14 @@
     var c, s = null, actions = [], h = '', cls = '';
     if (_done) c = _done;
     else if (_static === 'already') {
-      logEl.innerHTML = bubble({ w: 'b', t: SAY.already });
+      logEl.innerHTML = lateHtml() + bubble({ w: 'b', t: SAY.already });
       if (canSignLater()) { foot.innerHTML = btns([{ label: SAY.signBtn, cls: 'main' }, { label: 'とじる', cls: 'sub' }]); bind(foot, [signAfterSubmit, close]); }
       else { foot.innerHTML = btns([{ label: 'とじる', cls: 'sub' }], 'one'); bind(foot, [close]); }
       return;
     }
     else { s = getSess(); c = chat(s); }
     if (!c) { boot(); s = getSess(); c = chat(s); if (!c) { logEl.innerHTML = bubble({ w: 'b', t: SAY.already }); foot.innerHTML = ''; return; } }
-    var html = c.log.map(bubble).join('');
+    var html = lateHtml() + c.log.map(bubble).join('');
     if (logEl._n !== c.log.length || logEl._h !== html.length) { logEl.innerHTML = html; logEl._n = c.log.length; logEl._h = html.length; logEl.scrollTop = logEl.scrollHeight; }
     var step = c.step;
     if (c.waiting) {
