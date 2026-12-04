@@ -37,7 +37,7 @@ function clamp(v,min,max){ return Math.max(min, Math.min(max, v)); }
 var MONSTERS = window.MONSTERS || [];
 window.MONSTERS = MONSTERS;
 </script>
-<script src="/mon/list.js?v=1718"></script>
+<script src="/mon/list.js?v=1719"></script>
 <script src="/mon/shiny.js"></script>
 <script>/* MON_IMG_V1 キャラの絵の受け皿。絵があれば絵、無ければ絵文字。 */
 (function(){
@@ -10553,6 +10553,10 @@ MONSTERS.push({
     ],
     desc: 'ギザギザの 歯の 口から まっかな ほのおを はく ドラゴン。1年の かんじの 森で 5回 続けて 勝った 強い 人の 前にだけ あらわれる。長い しっぽで かんじを 書くらしい。'
 });
+// === BLOOD_V1（2026-12-04）ブラッドドラゴン（1719）クラスの子が かいた 絵。入手：3年 わり算の野原で 5連勝〜 30%（仮）===
+MONSTERS.push({ id: 1719, name: 'ブラッドドラゴン', sprite: '🐲', hp: 290, atk: 88, def: 48, spd: 66, buff: 'attack', elementType: 'dragon', stage: 1, evoLevel: null, nextId: null, gacha: false, artBy: null,
+    skills: [ { name: 'クリムゾンバイト', type: 'normal', pow: 16, acc: 0.97, element: 'dragon', desc: '' }, { name: 'あかいしまの きば', type: 'heavy', pow: 35, acc: 0.74, element: 'dragon', desc: '' }, { name: 'しっぽムチ', type: 'unique', pow: 19, acc: 0.9, effect: 'aoe', element: 'dragon', desc: '全体攻撃' } ],
+    desc: 'まっかな しまもようの ドラゴン。ながい 足で だれよりも 速く 走り、ギザギザの 歯で かみつく。わり算の 野原で 5回 続けて 勝った 人の 前に あらわれる。' });
 // === KIDS1204_V1（2026-12-04）クラスの子が かいた 絵。名前は 仮（子どもが きめたら かえる）===
 //   ムカワニ（1714）→Lv18 ムカワニガード（1715）→Lv36 ムカワニドラゴン（1716）：かけ算の森（奥地・最深部）
 //   ムツメニコ（1717）：2けた足し算の平原（奥地・最深部） ／ モヨウウオ（1718）：わり算の野原（奥地・最深部）
@@ -19490,6 +19494,7 @@ try{
                 const __ar2 = String((battle && battle.pveArea) || (typeof selectedPvEAreaId !== 'undefined' ? selectedPvEAreaId : '')), __area = __ar2;
                 if (__ws >= 5 && __ar2 === 'j2-kanji' && Math.random() < 0.30) __streakEncounterId = 1712;
                 else if (__ws >= 5 && __ar2 === 'r3-magnet' && Math.random() < 0.30) __streakEncounterId = 1713;
+                else if (__ws >= 5 && __ar2 === 'm3-div0' && Math.random() < 0.30) __streakEncounterId = 1719;   // BLOOD_V1
                 // HONE_KUKU_V1（2026-12-02 先生の指示）九九の 野生で 10連勝〜: ホネドラゴン 30%（ほかの レアより 先）
                 else if (__ws >= 10 && (__ar2 === 'kuku' || __ar2 === 'm2-kuku') && Math.random() < 0.30) __streakEncounterId = 1710;
                 else
