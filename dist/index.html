@@ -14571,6 +14571,8 @@ function startSantaBattle() {
                 if (!base || !base.nextId) break;
                 const needLv = (typeof base.evoLevel === 'number') ? base.evoLevel : 999;
                 if (Number(data.level) < needLv) break;
+                // EVO_ON_LVUP_V1（12/4 先生）進化レベルより 上で つかまえた ときは、レベルが 1つ 上がった ときに 進化する
+                if (data.evoHold && Number(data.level) <= Number(data.evoHold)) break;
 
                 const next = getMonster(base.nextId);
                 if (!next) break;
@@ -20905,7 +20907,7 @@ let gainedExp = enemyMon.exp;
                 if (player.defeats[enemyMon.id] >= req && !player.pokedex.includes(enemyMon.id)) {
                     player.pokedex.push(enemyMon.id);
                     const captureLvl = enemyMon.level || 80;
-                    player.monsters[enemyMon.id] = { level: captureLvl, exp: 0, nextExp: calculateNextExp(captureLvl) };
+                    player.monsters[enemyMon.id] = { level: captureLvl, exp: 0, nextExp: calculateNextExp(captureLvl), evoHold: captureLvl };
                     saveData();
                     msgEl.innerText = `ついに ${enemyMon.name} を仲間にした！`;
                     msgEl.classList.remove('hidden');
@@ -21519,10 +21521,10 @@ let rewardMsg = "";
                     }
                     // Update active monster data if first capture
                     if (isFirstCapture) {
-                        player.monsters[enemy.id] = { level: captureLvl, exp: 0, nextExp: calculateNextExp(captureLvl) };
+                        player.monsters[enemy.id] = { level: captureLvl, exp: 0, nextExp: calculateNextExp(captureLvl), evoHold: captureLvl };
                     }
                     // ✨ 色違いを永続保存（state_json の player.monsters と box に shiny:true）
-                    try { if (battle.enemyShiny) { if (!player.monsters[enemy.id]) player.monsters[enemy.id] = { level: captureLvl, exp: 0, nextExp: calculateNextExp(captureLvl) }; player.monsters[enemy.id].shiny = true; if (typeof boxEntry === 'object' && boxEntry) boxEntry.shiny = true; } } catch(e){}
+                    try { if (battle.enemyShiny) { if (!player.monsters[enemy.id]) player.monsters[enemy.id] = { level: captureLvl, exp: 0, nextExp: calculateNextExp(captureLvl) , evoHold: captureLvl }; player.monsters[enemy.id].shiny = true; if (typeof boxEntry === 'object' && boxEntry) boxEntry.shiny = true; } } catch(e){}
                     try {
                         logAcquire('野生バトル（ボール）', enemy.id, {isNew:isFirstCapture, note:'Lv.'+captureLvl});
                     } catch(e) {}
