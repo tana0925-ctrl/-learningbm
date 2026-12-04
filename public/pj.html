@@ -540,6 +540,25 @@
   var BBN = { C: '捕手', '1B': '一塁', '2B': '二塁', '3B': '三塁', SS: '遊撃', LF: '左翼', CF: '中堅', RF: '右翼', DH: 'DH' };
   function bbSlotK(pos) { var x = OD.L.filter(function (y) { return y && y.p === pos; })[0]; return x ? x.k : null; }
   function paneOrderApt() { if (SP === 'sc' && !SCAPT) loadScApt(function () { if (TAB === 'order' || TAB === 'team') render(); }); }
+  /* 🔗 PJ_SCLINK_V1 共演リンク：同じ 大会に 同じ 国の 代表で 出た 選手どうし（ゲームの 計算と 同じく GKは 数えない。全員 つながると 力 +2.5%） */
+  function scLinkInfo() {
+    var F = FORMS[OD.f] || FORMS['4-3-3'], fl = [], groups = {}, set = {};
+    F.forEach(function (sl, i) { var k = OD.L[i], p = k && S.players[k]; if (p && sl[1] !== 'GK') fl.push({ k: k, p: p }); });
+    fl.forEach(function (x) { (x.p.tr || []).forEach(function (t, ti) { var g = x.p.tk && x.p.tk[ti] ? 'k|' + x.p.tk[ti] : (x.p.cn || '') + '|' + t; (groups[g] = groups[g] || { t: t, cn: x.p.cn, ps: [] }).ps.push(x); }); });
+    var gs = Object.keys(groups).map(function (g) { return groups[g]; }).filter(function (g) { return g.ps.length > 1; });
+    gs.forEach(function (g) { g.ps.forEach(function (x) { set[x.k] = 1; }); });
+    gs.sort(function (a, b) { return b.ps.length - a.ps.length; });
+    var n = Object.keys(set).length;
+    return { n: n, total: fl.length, boost: fl.length ? Math.min(2.5, n / fl.length * 2.5) : 0, gs: gs, set: set };
+  }
+  function scLinkBox(LI) {
+    var h = '<div class="box"><div class="kind">🔗 共演リンク（同じ 大会に 同じ 代表で 出た 選手どうしは 連携が よくなる）</div>';
+    if (!LI.total) return h + '<div class="note">スタメンを おくと、つながりが 見えるよ。</div></div>';
+    h += '<div style="font-weight:800;margin:2px 0 6px">つながっている 選手：' + LI.n + ' / ' + LI.total + '人　→　チームの 力 <span style="color:#16a34a">+' + LI.boost.toFixed(1) + '%</span></div>';
+    if (!LI.gs.length) h += '<div class="note">まだ つながりが ないよ。同じ 大会に 出た 選手を そろえてみよう（GKは 数えないよ）。</div>';
+    LI.gs.slice(0, 6).forEach(function (g) { h += '<div class="note">🏆 ' + esc(g.t) + (g.cn && g.cn !== '日本' ? '（' + esc(g.cn) + '）' : '') + '：' + g.ps.map(function (x) { return esc(x.p.n); }).join('・') + '</div>'; });
+    return h + '</div>';
+  }
   function paneOrder() {
     paneOrderApt();
     if (!OD || OD._sp !== SP) { odInit(); OD._sp = SP; }
@@ -575,15 +594,15 @@
       });
       h += '</div></div>';
     } else {
-      var F = FORMS[OD.f] || FORMS['4-3-3'];
+      var F = FORMS[OD.f] || FORMS['4-3-3'], LI = scLinkInfo();
       h += '<div class="odw"><div class="odl"><div class="box"><div class="kind">フォーメーション</div><div class="filters">' + Object.keys(FORMS).map(function (f) { return '<button data-form="' + f + '" class="' + (OD.f === f ? 'on' : '') + '">' + f + '</button>'; }).join('') + '</div>'
         + '<div class="kind" style="margin-top:6px">スタメン（○を おして 選手を おこう）</div><div class="pitch"><span class="pl1"></span><span class="pl2"></span><span class="pl3"></span>'
         + F.map(function (sl, i) {
             var k = OD.L[i], p = k && S.players[k], c = sl[1] === 'GK' ? '#f59e0b' : sl[1] === 'DF' ? '#2563eb' : sl[1] === 'MF' ? '#16a34a' : '#dc2626';
             var at = p ? ovrAt(p, OD.f, i) : null, bad = at && at.apt && at.apt !== 'A';
             return '<button class="pm" data-slot="S:' + i + '" style="left:' + sl[2] + '%;top:' + sl[3] + '%"><span class="dot" style="background:' + (p ? c : 'rgba(255,255,255,.25)') + ';border-color:' + (bad ? '#facc15' : p ? '#fff' : 'rgba(255,255,255,.8)') + '">' + (p ? at.v : '＋') + '</span>'
-              + '<span class="pn">' + esc(p ? p.n : sl[0]) + '</span>' + (p ? '<span class="pp">' + esc(sl[0]) + (bad ? ' ⚠適性' + at.apt : '') + '</span>' : '') + '</button>';
-          }).join('') + '</div></div></div><div class="odr">' + scList()
+              + '<span class="pn">' + (p && LI.set[k] ? '🔗' : '') + esc(p ? p.n : sl[0]) + '</span>' + (p ? '<span class="pp">' + esc(sl[0]) + (bad ? ' ⚠適性' + at.apt : '') + '</span>' : '') + '</button>';
+          }).join('') + '</div></div>' + scLinkBox(LI) + '</div><div class="odr">' + scList()
         + '<div class="box"><div class="kind">ベンチ</div><div class="slotg">';
       for (var b = 0; b < 5; b++) h += slotCard('B:' + b, 'ベンチ ' + (b + 1), OD.B[b]);
       h += '</div></div></div></div>';
