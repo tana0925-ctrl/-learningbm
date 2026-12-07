@@ -7993,7 +7993,7 @@ function _faKarteGraphs(d){
           L.push('・B：「できていること。惜しい点：〇〇（小さなミス）」');
           L.push('・C：「抜けている・混同している点。指導のポイント：次にどこを支援するか」');
           L.push('・A：「目標をこえていると判断した、成果物の具体的な記述」');
-          L.push('・子どもへの文（WORK など）は、評価が A・B・C のどれでも同じ書き方：見えたよさ（事実）＋次に試せる小さな工夫1つ。評価や C の理由はそこには書かない。');
+          L.push('・子どもへの文（WORK など）は、評価が A・B・C のどれでも同じ書き方：見えたよさ（事実）＋（直すところがある子だけ）成果物の場所を指した「ここ、もっとこうするといい」1つ。B の惜しい点・C の指導ポイントは、子ども向けのやさしい言い方に直して伝える。評価の記号や「C だから」は書かない。');
           L.push('');
           L.push('【評価コメントの約束】');
           L.push('(1) 3つの観点を必ず3行とも出す。空欄にしない。');
@@ -9760,7 +9760,7 @@ function _faKarteGraphs(d){
     <script src="/teacher-ai.js?v=38"><\/script>
     <script src="/teibako.js?v=12"><\/script><!-- MINNA_FURI_V1 📋振り返り一覧 -->
     <script src="/ai-flow.js?v=1"><\/script><!-- AIFLOW_V1 🧵 先週までの流れ -->
-    <script src="/portfolio.js?v=16"><\/script><!-- PORTFOLIO_V1 📸 成果物 -->
+    <script src="/portfolio.js?v=17"><\/script><!-- PORTFOLIO_V1 📸 成果物 -->
     <script src="/karte-shinbun.js?v=19"><\/script><!-- SHINBUN_V1 📰 道しるべ新聞（karte-michi より前に） -->
     <script src="/karte-michi.js?v=11"><\/script>
     <script src="/shinbun_nudge.js?v=4"><\/script><!-- SHINBUN_ZAIRYO_V1 📰 水曜から：来週の新聞の材料がうすい子 -->
