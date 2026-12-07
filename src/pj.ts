@@ -89,6 +89,27 @@ async function importPart(env: any, part: number) {
   return { ok: true, part, parts: m.parts, rows: rows.length }
 }
 
+// 🔄 PJ_AUTOIMPORT_V1（2026-12-07）選手データが 新しくなったら、子どもが ひらいても 1まいずつ 入れる（先生が ひらくのを またない）
+async function autoImport(env: any, m: any) {
+  try {
+    const r: any = await env.DB.prepare("SELECT v FROM pj_meta WHERE k='catprog'").first()
+    const raw = r ? String(r.v) : ''
+    let pg: any = {}; try { pg = raw ? JSON.parse(raw) : {} } catch (_e) {}
+    if (pg.v !== String(m.v)) pg = { v: String(m.v), next: 0, at: 0 }
+    if (pg.next >= m.parts) return { prog: m.parts }
+    if (pg.at && Date.now() - pg.at < 25000) return { prog: pg.next }   // ほかの 子が いま 入れている
+    const claim = JSON.stringify({ v: pg.v, next: pg.next, at: Date.now() })
+    const u = raw
+      ? await env.DB.prepare("UPDATE pj_meta SET v=? WHERE k='catprog' AND v=?").bind(claim, raw).run()
+      : await env.DB.prepare("INSERT OR IGNORE INTO pj_meta (k,v) VALUES ('catprog', ?)").bind(claim).run()
+    if (!u || !u.meta || !u.meta.changes) return { prog: pg.next }
+    const res: any = await importPart(env, pg.next)
+    const next = res && res.ok ? pg.next + 1 : pg.next
+    await env.DB.prepare("UPDATE pj_meta SET v=? WHERE k='catprog'").bind(JSON.stringify({ v: pg.v, next, at: 0 })).run()
+    return { prog: next }
+  } catch (_e) { return { prog: 0 } }
+}
+
 // 監督の データ（PJ_MGR_V1）。小さいので、ひつようなら その場で 入れる
 let _mgOk = ''
 let _catOk = '', _catAt = 0, _total = 0, _totalAt = 0
@@ -367,7 +388,7 @@ export function installPj(app: any, d: Deps) {
     // ⚡ 選手データの 版は、いちど 合っていたら この サーバの あいだ 10分は 見なおさない。のこりは 同時に しらべる
     const needCat = !!m && !(_catOk === String(m.v) && Date.now() - _catAt < 600000)
     const [cv, L] = await Promise.all([needCat ? catVer(c.env) : Promise.resolve(m ? String(m.v) : ''), load(c.env, w.sid), ensureMgr(c.env)])
-    if (m && cv !== String(m.v)) return { res: c.json({ ok: false, error: 'import', test: !!w.test, teacher: !!w.teacher, parts: m.parts }) }
+    if (m && cv !== String(m.v)) { const ai: any = (w.test || w.teacher) ? { prog: 0 } : await autoImport(c.env, m); return { res: c.json({ ok: false, error: 'import', test: !!w.test, teacher: !!w.teacher, parts: m.parts, prog: ai.prog }) } }   // PJ_AUTOIMPORT_V1
     if (m && needCat) { _catOk = String(m.v); _catAt = Date.now() }
     const ctx = await dayCtx(c, w, L.st)
     return { w, st: L.st, ver: L.ver, ctx }

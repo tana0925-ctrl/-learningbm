@@ -1207,7 +1207,7 @@ function lite3D(w) {
     api('/api/pj/state').then(function (d) {
       if (d && d.ok) { S = d; render(); showNews(); return; }
       var e = d && d.error;
-      if (e === 'import') { if (d.test || d.teacher) runImport(d.parts); else $('main').innerHTML = '<div class="msg">いま じゅんびちゅうだよ。また あとで ひらいてね。</div>'; return; }
+      if (e === 'import') { if (d.test || d.teacher) runImport(d.parts); else { $('main').innerHTML = '<div class="msg">選手データを じゅんびちゅう… ' + (d.prog || 0) + ' / ' + (d.parts || 40) + '<br><span class="note">このまま まっててね（すぐ おわるよ）</span></div>'; setTimeout(start, 1500); } return; }   /* PJ_AUTOIMPORT_V1 */
       var m = e === 'login' ? 'ログインしてから ひらいてね。<br><a href="/">アプリへ</a>'
         : e === 'plan' ? '📝 先生PJは、学習計画を がんばった子の ごほうびだよ。<br>今週の 学習計画を 出して、先生の OK を もらうと、すぐ つかえるよ！'
         : e === 'off' ? 'いまは つかえません。'
