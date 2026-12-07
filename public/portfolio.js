@@ -427,6 +427,7 @@
       '<textarea id="pfAiCopyBox" readonly style="display:none;width:100%;height:90px;font-size:11px;border:1px solid #cbd5e1;border-radius:8px;margin-top:4px"></textarea>' +
       '<div style="margin-top:8px;font-size:12px"><b>③ AIの返事を貼り付け</b>（=== [ ... ] === の目印ごとに読み取ります）</div>' +
       '<textarea id="pfAiPaste" rows="4" placeholder="AIの返事をぜんぶ貼り付け" style="width:100%;font-size:12px;border:1px solid #cbd5e1;border-radius:8px;padding:6px"></textarea>' +
+      '<button type="button" onclick="(function(){var t=document.getElementById(\'pfAiPaste\');if(t){t.value=\'\';t.focus()}})()" style="margin-top:4px;font-size:12px;padding:4px 10px;border:1px solid #cbd5e1;border-radius:8px;background:#fff;cursor:pointer">🧹 全部消す</button>' +   /* TAI_PASTE_CLEAR_V1 */
       '<div>' + btn('🔍 下書きに取り込む', 'PF._aiImport()', '#4f46e5') + '<span id="pfAiImpSt" style="font-size:12px;font-weight:bold;color:#3730a3;margin-left:4px"></span>' +
       '<span id="pfAiGo" style="display:none">' + btn('④ 確認して公開へ →', 'PF._aiGo()', '#e11d48') + '</span></div>' +
       '<div id="pfScFixBox"></div>' +   /* SCANPROMPT_V1 */

@@ -4024,6 +4024,7 @@ function genH6u11(){return _pickBank(_SS.h6u11);}`,`/*__H6BANK_LIVE_V1__*/var _H
             <div class="font-bold text-sm text-slate-700 mb-2"><span class="bg-indigo-500 text-white rounded-full px-2 py-0.5 text-xs mr-1">2</span>ChatGPT / Gemini / Claude に貼る　<span class="bg-indigo-500 text-white rounded-full px-2 py-0.5 text-xs mr-1">3</span>返ってきた文をここに貼る</div>
             <textarea id="taiPaste" rows="4" class="w-full border border-slate-300 rounded-lg p-2 text-xs" placeholder="AIの返事をぜんぶ貼り付け（=== [ ... ] === の目印ごとに自動でふり分けます）"></textarea>
             <button onclick="taiImport()" class="mt-2 bg-indigo-600 text-white rounded-lg px-4 py-2 text-sm font-bold shadow hover:bg-indigo-700">🔍 下書きに取り込む</button>
+            <button onclick="(function(){var t=document.getElementById('taiPaste');if(t){t.value='';t.focus();t.dispatchEvent(new Event('input',{bubbles:true}))}})()" title="貼り付けた文を ぜんぶ消します（下書きや公開ずみのものは 消えません）" class="mt-2 ml-2 bg-white text-slate-600 border border-slate-300 rounded-lg px-4 py-2 text-sm font-bold shadow-sm hover:bg-slate-100">🧹 全部消す</button><!-- TAI_PASTE_CLEAR_V1 -->
           </div>
 
           <div class="border-2 border-rose-300 bg-rose-50 rounded-lg p-3">
@@ -9760,7 +9761,7 @@ function _faKarteGraphs(d){
     <script src="/teacher-ai.js?v=38"><\/script>
     <script src="/teibako.js?v=12"><\/script><!-- MINNA_FURI_V1 📋振り返り一覧 -->
     <script src="/ai-flow.js?v=1"><\/script><!-- AIFLOW_V1 🧵 先週までの流れ -->
-    <script src="/portfolio.js?v=17"><\/script><!-- PORTFOLIO_V1 📸 成果物 -->
+    <script src="/portfolio.js?v=18"><\/script><!-- PORTFOLIO_V1 📸 成果物 -->
     <script src="/karte-shinbun.js?v=19"><\/script><!-- SHINBUN_V1 📰 道しるべ新聞（karte-michi より前に） -->
     <script src="/karte-michi.js?v=11"><\/script>
     <script src="/shinbun_nudge.js?v=4"><\/script><!-- SHINBUN_ZAIRYO_V1 📰 水曜から：来週の新聞の材料がうすい子 -->
