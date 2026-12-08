@@ -208,7 +208,7 @@ function workTopic(txts: string[]): string {
   return c.slice(0, 2).join('・')
 }
 const WORK_BLANK = /名前(の記載)?(だけ|のみ)|白紙|何も書かれていない|記入(が)?(ない|なし|されていない)ページ/
-export async function issueWorksOf(env: any, classId: string, ws: string) {
+export async function issueWorksOf(env: any, classId: string, ws: string, range?: { from: string, to: string }) {
   const DB = env.DB
   const ros = await DB.prepare(`SELECT cm.user_id AS uid FROM class_members cm JOIN users s ON s.id=cm.user_id AND s.role='student' WHERE cm.class_id=?`).bind(classId).all()
   const roster = (((ros && ros.results) || []) as any[]).map((x) => String(x.uid))
@@ -225,10 +225,11 @@ export async function issueWorksOf(env: any, classId: string, ws: string) {
   const lo = ymdAdd(ws, -14) + ' 00:00:00', hi = ymdAdd(ws, 21) + ' 00:00:00'
   if (from < lo) from = lo
   if (to > hi) to = hi
+  if (range) { from = range.from; to = range.to }   // WORKS_TABLE_V1 期間を じかに えらぶ（提出一覧の 表）
   const r = await DB.prepare(
     `SELECT target_id AS uid, kind, body, published_at AS at, COALESCE(ref_key,'') AS rk FROM ai_review_drafts
      WHERE class_id=? AND kind IN ('WORK','WORKMEMO') AND status='published' AND published_at >= ? AND published_at <= ?
-     ORDER BY published_at, id LIMIT 800`
+     ORDER BY published_at, id LIMIT ${range ? 4000 : 800}`
   ).bind(classId, from, to).all()
   const rows = (((r && r.results) || []) as any[]).filter((x) => rset[String(x.uid || '')])
   // 課題（= 1回の 取り込み）に 分ける
@@ -281,7 +282,7 @@ export async function issueWorksOf(env: any, classId: string, ws: string) {
     const topic = title ? '' : workTopic(uids.map((u) => b.kids[u].work.concat(b.kids[u].memo).join(' ')))
     const label = title || ((subj || '') + (topic ? '（' + topic + '）' : '') + 'の 成果物').replace(/^の /, '')
     const classWide = roster.length >= 4 && done.length + Object.keys(blank).length >= Math.ceil(roster.length * 0.6)
-    out.batches.push({ id: b.id, at: b.at, subj, title, topic, label, n: done.length, classWide })
+    out.batches.push({ id: b.id, at: b.at, subj, title, topic, label, n: done.length, classWide, done, blank: Object.keys(blank) })   // WORKS_TABLE_V1 done・blank
     done.forEach((u) => {
       const k = b.kids[u]
       k.work.forEach((w: string, i: number) => { const g1 = guessWorkSubj(w + ' ' + String(k.memo[i] || '')); const sj = (g1 && g1 !== subj) ? g1 : subj; const tt = (g1 && g1 !== subj) ? '' : title; by(u).works.push({ b: b.id, subj: sj, title: tt, topic, label: (g1 && g1 !== subj) ? sj + 'の 成果物' : label,   // SUBJ_FIX_V1 取りこみの 教科と 中身が ちがったら 中身で きめる
@@ -292,7 +293,9 @@ export async function issueWorksOf(env: any, classId: string, ws: string) {
   // あとから 別に 取り込んだ（おくれて 出した）同じ 課題が あれば「まだ」に しない
   Object.keys(out.byUser).forEach((u) => {
     const o = out.byUser[u]
-    o.missing = o.missing.filter((m: any) => !o.works.some((w: any) => w.label === m.label && w.b !== m.b && w.at >= String(m.at).slice(0, 10)))
+    const lt = o.missing.filter((m: any) => o.works.some((w: any) => w.label === m.label && w.b !== m.b && w.at >= String(m.at).slice(0, 10)))
+    if (lt.length) o.late = lt.map((m: any) => m.b)   // WORKS_TABLE_V1 おくれて 出した
+    o.missing = o.missing.filter((m: any) => lt.indexOf(m) < 0)
     o.missing.forEach((m: any) => { m.bat = m.at; delete m.at })
   })
   // 先生が「これは 出ている（声かけ しない）」と 外したもの
@@ -433,6 +436,19 @@ export function registerPortfolio(app: any, d: Deps) {
     if (!isYmd(ws)) return jerr(c, 400, 'bad_ws')
     if (!(await ownsClass(c, u, classId))) return jerr(c, 404, 'class_not_found')
     return c.json(await issueWorksOf(c.env, classId, ws))
+  })
+
+  // 📋 WORKS_TABLE_V1 取り込んだ 課題の 提出一覧（子ども × 課題 の 表）。期間は 日本時間の 日付で えらぶ（最長 120日）
+  app.get('/api/teacher/portfolio/works-table', async (c: any) => {
+    const u = teacherOf(c, d)
+    if (!u) return jerr(c, 403, 'forbidden')
+    const classId = clean(c.req.query('classId'), 80)
+    const f = String(c.req.query('from') || ''), t = String(c.req.query('to') || '')
+    if (!isYmd(f) || !isYmd(t) || f > t) return jerr(c, 400, 'bad_range')
+    if (Date.parse(t) - Date.parse(f) > 120 * 86400000) return jerr(c, 400, 'too_long')
+    if (!(await ownsClass(c, u, classId))) return jerr(c, 404, 'class_not_found')
+    const out: any = await issueWorksOf(c.env, classId, f, { from: ymdAdd(f, -1) + ' 15:00:00', to: t + ' 15:00:00' })
+    return c.json(out)
   })
 
   app.post('/api/teacher/portfolio/issue-works/skip', async (c: any) => {

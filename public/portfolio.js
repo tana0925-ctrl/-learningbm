@@ -177,6 +177,17 @@
       '<input id="pfAddPdf" type="file" accept="application/pdf,.pdf" style="display:none"></label></details>' +
       '<div id="pfPdfBox"></div></div>';
     h += aiPanelHtml(d);
+    /* WORKS_TABLE_V1 取り込んだ 課題の 提出一覧（子ども × 課題） */
+    h += '<div style="background:#fff;border:2px solid #93c5fd;border-radius:12px;padding:10px;margin-bottom:10px">' +
+      '<b style="font-size:14px">📋 取り込んだ課題の 提出一覧</b><span style="font-size:11px;color:#64748b;margin-left:6px">AIの返事を取り込んで公開した課題ごとに、出した子・まだの子を表にします（先生だけ）</span>' +
+      '<div style="display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-top:6px;font-size:12px"><b>期間</b>' +
+      '<input id="pfWtFrom" type="date" value="' + ymdAdd(-13) + '" style="border:1px solid #cbd5e1;border-radius:8px;padding:4px">〜' +
+      '<input id="pfWtTo" type="date" value="' + jstToday() + '" style="border:1px solid #cbd5e1;border-radius:8px;padding:4px">' +
+      btn('📋 表を出す', 'PF._wt()', '#1d4ed8') +
+      '<label style="white-space:nowrap"><input type="checkbox" id="pfWtOnly" onchange="PF._wtDraw()"> まだがある子だけ</label>' +
+      '<label style="white-space:nowrap" title="出した子が少ない課題も、出していない子を ❌ にします"><input type="checkbox" id="pfWtAll" onchange="PF._wtDraw()"> 出した子が少ない課題も「まだ」に数える</label>' +
+      '<span id="pfWtSt" style="font-weight:bold;color:#1d4ed8"></span></div>' +
+      '<div id="pfWtBox" style="margin-top:6px"></div></div>';
     // 子どもの一覧
     h += '<div style="background:#fff;border-radius:12px;padding:10px;margin-bottom:10px"><b style="font-size:14px">👧👦 子どもごと</b>' +
       '<span style="font-size:12px;color:#64748b;margin-left:6px">ぜんぶで ' + d.total.count + 'まい（' + mb(d.total.bytes) + '）</span>' +
@@ -1290,7 +1301,71 @@
     } catch (e) {}
   }
 
+  // ═════════ 📋 WORKS_TABLE_V1 取り込んだ 課題の 提出一覧 ═════════
+  var WT = null;
+  async function wtLoad() {
+    var st = $('pfWtSt'), f = ($('pfWtFrom') || {}).value, t = ($('pfWtTo') || {}).value;
+    if (!S.classId) return;
+    if (st) st.textContent = '読みこみ中…';
+    var d = await getJ('/api/teacher/portfolio/works-table?classId=' + encodeURIComponent(S.classId) + '&from=' + encodeURIComponent(f || '') + '&to=' + encodeURIComponent(t || ''));
+    if (!d || !d.ok) { if (st) st.textContent = '読みこめませんでした' + (d && d.error === 'too_long' ? '（期間は120日まで）' : ''); return; }
+    WT = d; if (st) st.textContent = ''; wtDraw();
+  }
+  // おくれて出した子だけの 取り込み（前に 同じ 題の 課題が ある）は 列に しない（その子は 前の 列で 🕒）
+  function wtBatches() {
+    var all = (WT && WT.batches) || [];
+    return all.filter(function (b, i) { return b.classWide || !all.slice(0, i).some(function (a) { return a.classWide && a.label === b.label; }); });
+  }
+  function wtCells() {
+    var d = WT, bs = wtBatches();
+    var studs = ((S.sum && S.sum.students) || []).slice();
+    return studs.map(function (s) {
+      var by = (d.byUser || {})[s.userId] || {}, late = by.late || [], miss = (by.missing || []).map(function (m) { return m.b; });
+      var cells = bs.map(function (b) {
+        if ((b.done || []).indexOf(s.userId) >= 0) return 'ok';
+        if (late.indexOf(b.id) >= 0) return 'late';
+        if ((b.blank || []).indexOf(s.userId) >= 0) return 'blank';
+        if (miss.indexOf(b.id) >= 0) return 'miss';
+        return (b.classWide || ($('pfWtAll') && $('pfWtAll').checked)) ? 'miss' : 'na';
+      });
+      return { s: s, cells: cells, nMiss: cells.filter(function (c) { return c === 'miss' || c === 'blank'; }).length };
+    });
+  }
+  var WT_MARK = { ok: ['✅', '#dcfce7', '出した'], late: ['🕒', '#fef9c3', 'おくれて出した'], blank: ['📄', '#ffedd5', '白紙・名前だけ'], miss: ['❌', '#fee2e2', 'まだ'], na: ['－', '#f8fafc', '出した子が少ない課題（取り込んでいない）'] };
+  function wtLabel(b) { var dd = String(b.at || '').slice(0, 19).replace(' ', 'T') + 'Z', t = Date.parse(dd); var md = t ? new Date(t + 9 * 3600000).toISOString().slice(5, 10).replace('-', '/') : ''; return md + ' ' + (b.label || '成果物'); }
+  function wtDraw() {
+    var box = $('pfWtBox'); if (!box || !WT) return;
+    var bs = wtBatches();
+    if (!bs.length) { box.innerHTML = '<div style="font-size:12px;color:#64748b">この期間に 取り込んで公開した課題は ありません。</div>'; return; }
+    var rows = wtCells(), only = $('pfWtOnly') && $('pfWtOnly').checked;
+    var th = 'style="border:1px solid #cbd5e1;padding:4px;background:#eff6ff;font-size:11px;vertical-align:bottom;min-width:64px;max-width:110px"';
+    var h = '<div style="overflow-x:auto;max-height:70vh;overflow-y:auto"><table style="border-collapse:collapse;font-size:12px">' +
+      '<thead><tr><th style="border:1px solid #cbd5e1;padding:4px;background:#eff6ff;position:sticky;left:0;top:0;z-index:2;text-align:left">子ども</th>' +
+      bs.map(function (b) { return '<th ' + th.replace('style="', 'style="position:sticky;top:0;z-index:1;') + ' title="' + esc(wtLabel(b)) + '">' + esc(wtLabel(b)) + '<div style="color:#1d4ed8;font-weight:normal">' + (b.n || 0) + '/' + (WT.rosterN || 0) + '人</div></th>'; }).join('') +
+      '<th style="border:1px solid #cbd5e1;padding:4px;background:#fee2e2;position:sticky;top:0;z-index:1">まだ</th></tr></thead><tbody>';
+    rows.forEach(function (r) {
+      if (only && !r.nMiss) return;
+      h += '<tr><td style="border:1px solid #cbd5e1;padding:4px;background:#fff;position:sticky;left:0;white-space:nowrap">' + esc((r.s.rosterNo ? r.s.rosterNo + ' ' : '') + realName(r.s)) + '</td>' +
+        r.cells.map(function (c) { var m = WT_MARK[c]; return '<td title="' + m[2] + '" style="border:1px solid #cbd5e1;padding:4px;text-align:center;background:' + m[1] + '">' + m[0] + '</td>'; }).join('') +
+        '<td style="border:1px solid #cbd5e1;padding:4px;text-align:center;font-weight:bold;color:' + (r.nMiss ? '#b91c1c' : '#94a3b8') + '">' + (r.nMiss || '') + '</td></tr>';
+    });
+    h += '</tbody></table></div>' +
+      '<div style="font-size:11px;color:#475569;margin-top:4px">✅ 出した　🕒 おくれて出した　📄 白紙・名前だけ　❌ まだ　－ 出した子が少ない課題（クラスの6わり未満。上のチェックで「まだ」に数えられます）</div>' +
+      '<div style="margin-top:4px">' + btn('📋 表をコピー（Excel・スプレッドシートに貼れる）', 'PF._wtCopy()', '#0f766e') + '<span id="pfWtCp" style="font-size:12px;font-weight:bold;color:#0f766e"></span></div>';
+    box.innerHTML = h;
+  }
+  function wtCopy() {
+    if (!WT) return;
+    var NL = String.fromCharCode(10), TB = String.fromCharCode(9), bs = wtBatches(), only = $('pfWtOnly') && $('pfWtOnly').checked;
+    var txt = { ok: '○', late: 'おくれ', blank: '白紙', miss: '×', na: '－' };
+    var L = [['番号', '名前'].concat(bs.map(wtLabel)).concat(['まだ']).join(TB)];
+    wtCells().forEach(function (r) { if (only && !r.nMiss) return; L.push([r.s.rosterNo || '', realName(r.s)].concat(r.cells.map(function (c) { return txt[c]; })).concat([r.nMiss || '']).join(TB)); });
+    var s2 = L.join(NL), cp = $('pfWtCp');
+    try { navigator.clipboard.writeText(s2).then(function () { if (cp) cp.textContent = 'コピーしました'; }, function () { if (cp) cp.textContent = 'コピーできませんでした'; }); } catch (e) { if (cp) cp.textContent = 'コピーできませんでした'; }
+  }
+
   window.PF = {
+    _wt: wtLoad, _wtDraw: wtDraw, _wtCopy: wtCopy,
     _scCopy: scCopy, _scNoSave: noSave, _scNoEd: function () { noEditor(); }, _scFix: scanFixGo, _scan: { scanPromptText: scanPromptText, resolveScan: resolveScan, whoOf: whoOf, rosterNos: rosterNos },
     _pdfGo: pdfGo, _pdfX: function () { P = null; var b = $('pfPdfBox'); if (b) b.innerHTML = ''; },
     open: open,
