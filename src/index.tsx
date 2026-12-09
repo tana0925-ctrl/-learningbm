@@ -6380,7 +6380,9 @@ function genHwId() {
 //   ・1週間いない・1回だけ。学校の 時間（平日 8:30〜15:15）は だめ。タイマーで 5分いじょう はかる。
 //   ・やり直すと「未返却」に もどる（先生が 返却すれば 先生PJの 練習試合も ひらく）。提出の コインは 2回目は なし。
 //   ・前の 中身と 先生の コメントは redo_json に のこす（先生が くらべられる）
+const HS_SCHOOL_LIMIT = false   // HS_ANYTIME_V1（2026-12-09 先生の指示）いまは 学校の 時間でも 家庭学習を 出せる。もどすときは true
 function hwSchoolTimeNow(): boolean {
+  if (!HS_SCHOOL_LIMIT) return false
   const d = new Date(Date.now() + 9 * 3600000), wd = d.getUTCDay(), m = d.getUTCHours() * 60 + d.getUTCMinutes()
   return wd >= 1 && wd <= 5 && m >= 510 && m < (wd === 2 || wd === 5 ? 915 : 850)   // SCHOOL_END_V1 月・水・木は 14:10、火・金は 15:15 まで
 }
@@ -6985,7 +6987,7 @@ app.get('/api/teacher/homework/suspect', async (c) => {
     const id = String(h.id)
     // ① 学校の 時間
     const t = new Date(Number(h.at) + 9 * 3600000), w = t.getUTCDay(), m = t.getUTCHours() * 60 + t.getUTCMinutes()
-    if (w >= 1 && w <= 5 && m >= 510 && m < (w === 2 || w === 5 ? 915 : 850)) add(id, '学校の時間に提出（' + t.getUTCHours() + ':' + String(t.getUTCMinutes()).padStart(2, '0') + '）')
+    if (HS_SCHOOL_LIMIT && w >= 1 && w <= 5 && m >= 510 && m < (w === 2 || w === 5 ? 915 : 850)) add(id, '学校の時間に提出（' + t.getUTCHours() + ':' + String(t.getUTCMinutes()).padStart(2, '0') + '）')
     // ②⑥ タイマー
     for (const f of fails) if (String(f.uid) === String(h.uid) && String(f.dk) === String(h.dk)) add(id, String(f.reason).indexOf('minutes_cap') === 0 ? 'はかった時間より長く書こうとした' : 'タイマーなしで時間を入力')
     // ③ 前の 自分と 同じ 文 ④ ほかの子と 同じ 文

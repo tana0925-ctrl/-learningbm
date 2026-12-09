@@ -45979,6 +45979,7 @@ async function hsSubmitAndExport(){
 // HSHONEST_V1：学校の 時間（平日 8:30〜15:15・日本時間）
 function hsIsSchoolTimeNow(){
   if (window.__HS_NOSCHOOL__) return false;   // テスト用
+  if (!window.__HS_SCHOOL_LIMIT__) return false;   // HS_ANYTIME_V1（2026-12-09 先生の指示）いまは 学校の 時間でも 出せる。もどすときは window.__HS_SCHOOL_LIMIT__ = true
   try { var d = new Date(Date.now() + 9 * 3600000), w = d.getUTCDay(), m = d.getUTCHours() * 60 + d.getUTCMinutes(); return w >= 1 && w <= 5 && m >= 510 && m < (w === 2 || w === 5 ? 915 : 850); } catch (e) { return false; }   /* SCHOOL_END_V1 月・水・木は 14:10、火・金は 15:15 まで */
 }
 window.hsIsSchoolTimeNow = hsIsSchoolTimeNow;
