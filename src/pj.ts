@@ -416,7 +416,8 @@ export function installPj(app: any, d: Deps) {
     const ck0 = b.st.rw && b.st.rw.ck
     const ch1 = retire(b.st, b.ctx)
     await grantTickets(c, b.w, b.st, b.ctx)   // PJ_TICKETS_V1
-    if (ch1 || (b.st.rw && b.st.rw.ck) !== ck0) await save(c.env, b.w.sid, b.st, b.ver)
+    const seen = !b.w.test && b.st.vd !== b.ctx.today; if (seen) b.st.vd = b.ctx.today   // PJ_LG_ACTIVE_V1 先生PJを ひらいた 日
+    if (ch1 || seen || (b.st.rw && b.st.rw.ck) !== ck0) await save(c.env, b.w.sid, b.st, b.ver)
     return c.json(await view(c, b.w, b.st, b.ctx))
   })
 
@@ -957,13 +958,19 @@ export function installPj(app: any, d: Deps) {
     let pit = 0, bat = 0; ks.forEach((k: string) => { if (/^投手/.test((P && P[k] && P[k].pos) || '')) pit++; else bat++ })
     return P ? (pit >= 1 && bat >= 9) : ks.length >= 12
   }
-  async function autoMembers(c: any, cid: string, sp: string) {
+  async function autoMembers(c: any, cid: string, sp: string, wk?: string) {
     if (!cid || /^[GT]:/.test(cid)) return []
     const r = await c.env.DB.prepare("SELECT p.user_id AS u, p.st AS st FROM pj_user p JOIN class_members cm ON cm.user_id=p.user_id AND cm.class_id=? JOIN users u ON u.id=p.user_id AND u.role='student'").bind(cid).all()
     const out: string[] = []
     for (const x of ((r && r.results) || []) as any[]) {
       let st: any = {}; try { st = JSON.parse(String(x.st || '{}')) } catch (_e) { continue }
       if (st.lgOff && st.lgOff[sp]) continue
+      // 🏆 PJ_LG_ACTIVE_V1（2026-12-09 先生の指示）この 2週間 先生PJを やっていない 子は 自動では 出さない（自分で「参加」を おせば 出られる）
+      if (wk) {
+        const cut = d.addDay(wk, -14), lvMax = Object.keys(st.lv || {}).sort().pop() || ''
+        const act = [st.vd, st.by && st.by.d, st.pr && st.pr.d, lvMax].some((x: any) => x && String(x) >= cut)
+        if (!act) continue
+      }
       let P: any = null
       if (sp === 'bb') { const ks = (st.ro || []).map((q: any) => q.k).filter((k: string) => k[0] === 'b'); if (ks.length < 10) continue; P = await players(c.env, ks) }
       if (hasTeam(st, sp, P)) out.push(String(x.u))
@@ -974,7 +981,7 @@ export function installPj(app: any, d: Deps) {
     const er = await c.env.DB.prepare('SELECT uid FROM pj_lentry WHERE cid=? AND wk=? AND sp=? ORDER BY created_at, uid').bind(cid, wk, sp).all()
     let uids = ((er && er.results) || []).map((x: any) => String(x.uid))
     // 🏆 PJ_LG_AUTO_V1 チームが ある 子は 自動で 参加（「休む」に している 子は のぞく）。クラスの リーグだけ
-    try { (await autoMembers(c, cid, sp)).forEach((u: string) => { if (uids.indexOf(u) < 0) uids.push(u) }) } catch (_e) {}
+    try { (await autoMembers(c, cid, sp, wk)).forEach((u: string) => { if (uids.indexOf(u) < 0) uids.push(u) }) } catch (_e) {}
     if (!uids.length) return null
     const seed = seedOf(cid, wk, sp)
     uids = uids.map((u: string, i: number) => ({ u, r: seedOf(seed, u, i) })).sort((a: any, b: any) => a.r - b.r).map((x: any) => x.u)
