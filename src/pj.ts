@@ -995,7 +995,51 @@ export function installPj(app: any, d: Deps) {
   }
   function played(L: any, m: any, ctx: any, w: any) { if (m.day < ctx.today) return true; if (m.day > ctx.today) return false; return w.test || nowHM() >= L.t }
   // その日の オーダーを こおらせる（子どもの オーダーが たりなければ サーバで おまかせ）
+  // 🩹 PJ_LG_HELP_V1（2026-12-09）引退で 選手が たりない チーム → あいている 所に CPUの 助っ人（弱め）を 入れる。null の まま だと 試合が うごかず リーグが 止まっていた
+  async function patchHoles(env: any, sp: string, s: any) {
+    if (!s) return 0
+    let cpu: any = null, n = 0
+    const get = async () => cpu || (cpu = await cpuRoster(env, sp, 'weak'))
+    if (sp === 'bb') {
+      const ids: any[] = Array.isArray(s.ids) ? s.ids.slice(0, 18) : []
+      while (ids.length < 18) ids.push(null)
+      if (!ids.some((x: any) => x == null)) return 0
+      const C = await get(), have: any = {}; ids.forEach((x: any) => { if (x != null) have[x] = 1 })
+      for (let i = 0; i < 18; i++) {
+        if (ids[i] != null) continue
+        let k = C.ids[i]
+        if (k == null || have[k]) k = (C.ids as any[]).filter((x: any) => x != null && !have[x] && (i < 12 ? C.ids.indexOf(x) < 12 : C.ids.indexOf(x) >= 12))[0]
+        if (k != null) { ids[i] = k; have[k] = 1; n++ }
+      }
+      if (ids[13] == null && ids[12] != null) ids[13] = ids[12]
+      s.ids = ids
+      if (!Array.isArray(s.order) || s.order.length !== 9) s.order = [0, 1, 2, 3, 4, 5, 6, 7, 8]
+    } else {
+      const Lx: any[] = Array.isArray(s.L) ? s.L.slice(0, 11) : []
+      while (Lx.length < 11) Lx.push(null)
+      const B: any[] = Array.isArray(s.B) ? s.B.filter(Boolean) : []
+      if (!Lx.some((x: any) => !x) && B.length >= 5) return 0
+      const C = await get(), have: any = {}; Lx.concat(B).forEach((x: any) => { if (x) have[x] = 1 })
+      const pool = (C.L as any[]).slice(1).concat(C.B as any[]).filter((x: any) => x)
+      for (let i = 0; i < 11; i++) {
+        if (Lx[i]) continue
+        let k = i === 0 ? C.L[0] : C.L[i]
+        if (!k || have[k]) k = i === 0 ? null : pool.filter((x: any) => !have[x])[0]
+        if (k) { Lx[i] = k; have[k] = 1; n++ }
+      }
+      while (B.length < 5) { const k = pool.filter((x: any) => !have[x])[0]; if (!k) break; B.push(k); have[k] = 1; n++ }
+      s.L = Lx; s.B = B
+      if (!s.f) s.f = '4-3-3'
+    }
+    if (n) s.help = (Number(s.help) || 0) + n
+    return n
+  }
   async function lineupOf(c: any, sp: string, uid: string) {
+    const s = await lineupRaw(c, sp, uid)
+    try { await patchHoles(c.env, sp, s) } catch (_e) {}
+    return s
+  }
+  async function lineupRaw(c: any, sp: string, uid: string) {
     const L0 = await load(c.env, uid)
     const st = L0.st, od = cleanOrder(st)[sp] || {}
     const coach = st.cm && st.cm[sp] ? String(st.cm[sp]).slice(3) : ''
@@ -1164,6 +1208,17 @@ export function installPj(app: any, d: Deps) {
       }
     } catch (_e) {}
     if (await freeze(c, w, L, ctx)) { if (await lgSave(c.env, cid, wk, sp, L, row.ver)) row.ver++ }
+    // PJ_LG_HELP_V1 もう こおらせた ぶんで、まだ 結果の ない 試合に あなが あれば 助っ人で うめる
+    try {
+      let fx = 0
+      for (const key of Object.keys(L.snap || {})) {
+        const [r, g] = key.split(':').map(Number)
+        if (!L.matches.some((m: any) => m.r === r && m.g === g && !L.res[m.id])) continue
+        for (let i = 0; i < (L.snap[key] || []).length; i++) { const t = L.groups[g] && L.groups[g].teams[i]; if (t && !t.cpu) fx += await patchHoles(c.env, sp, L.snap[key][i]) }
+      }
+      if (L.fsnap && !L.fres) for (const s2 of L.fsnap) fx += await patchHoles(c.env, sp, s2)
+      if (fx) { if (await lgSave(c.env, cid, wk, sp, L, row.ver)) row.ver++ }
+    } catch (_e) {}
     if (b.prev) { try { if (await lgPrize(c, w, cid, wk, sp, row)) row = await lgLoad(c.env, cid, wk, sp) } catch (_e) {} }   // PJ_LG_PRIZE_V1
     try { const L2 = row.L; if (tryFinal(L2, wk)) { if (await lgSave(c.env, cid, wk, sp, L2, row.ver)) row.ver++ } out.final = finView(row.L, ctx, w, wk) } catch (_e) {}   // PJ_LG_FINAL_V1
     const gi = L.groups.findIndex((g: any) => g.teams.some((t: any) => t.uid === String(w.sid)))
@@ -1211,14 +1266,18 @@ export function installPj(app: any, d: Deps) {
     const L = row.L
     if (mid === 'final') {   // PJ_LG_FINAL_V1
       if (!L.fin || !finPlayed(L, b.ctx, b.w)) return null
-      if (await finFreeze(c, L)) await lgSave(c.env, b.cid, b.wk, sp, L, row.ver)
+      let ff = await finFreeze(c, L)
+      if (!L.fres) { try { for (const i of [0, 1]) { const t = finTeam(L, i ? L.fin.b : L.fin.a); if (t && !t.cpu && await patchHoles(c.env, sp, L.fsnap[i])) ff = true } } catch (_e) {} }   // PJ_LG_HELP_V1
+      if (ff) await lgSave(c.env, b.cid, b.wk, sp, L, row.ver)
       return { id: 'final', r: 9, seed: L.fin.seed, names: [finTeam(L, L.fin.a).name, finTeam(L, L.fin.b).name], A: L.fsnap[0], B: L.fsnap[1], res: L.fres || null, day: L.fin.day }
     }
     const m = L.matches.find((x: any) => x.id === mid)
     if (!m || !played(L, m, b.ctx, b.w)) return null
-    if (await freeze(c, b.w, L, b.ctx)) await lgSave(c.env, b.cid, b.wk, sp, L, row.ver)
+    let fz = await freeze(c, b.w, L, b.ctx)
     const snap = L.snap[m.r + ':' + m.g]; if (!snap) return null
     const g = L.groups[m.g]
+    if (!L.res[m.id]) { try { for (const i of [m.a, m.b]) if (!g.teams[i].cpu && await patchHoles(c.env, sp, snap[i])) fz = true } catch (_e) {} }   // PJ_LG_HELP_V1
+    if (fz) await lgSave(c.env, b.cid, b.wk, sp, L, row.ver)
     return { id: m.id, r: m.r, seed: m.seed, names: [g.teams[m.a].name, g.teams[m.b].name], A: snap[m.a], B: snap[m.b], res: L.res[m.id] || null }
   }
   app.post('/api/pj/league/fixture', async (c: any) => {
