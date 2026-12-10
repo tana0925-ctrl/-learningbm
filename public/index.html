@@ -45769,15 +45769,22 @@ async function hsSubmitAndExport(){
     // HSFAIL_V1 タイマーを 回していない（または 止まって しまった）ときも、やった時間を たしかめて 出せる
     // HSHONEST_V1（2026-11-12 先生の指示）学校の 時間（平日 8:30〜15:15）には 出せない／タイマーなしでは 出せない／はかった 時間より 長くは 出せない
     if (!hsIsRestDay(dayKey) && hsIsSchoolTimeNow()) { _hsStop('school_time', '🏫 いまは 学校の 時間だよ。\n家庭学習は おうちで やって、帰ってから 出そうね。\n※ 前の日の 分なら「📮 おくれて 出す」から 出せるよ（ごほうびは 半分）'); return; }
-    if (!sess.started) { _hsStop('not_started', '⏱ タイマーが まだ 動いていないよ。\n「スタート」を おして はかってから 出してね。\n（はかった 時間が「やった時間」に なるよ）'); return; }
-    if (sess.started) {
+    // HS_ANYTIME_V2（2026-12-10 先生の指示「いつでも 出せるように」）おうちで タイマーなしで やった 分も 出せる。
+    //   タイマーを 回していない（または 5分 未満しか 回っていない）ときは、やった時間を 自分で 入れる（60分まで）。記録は hw_fail_log に のこす
+    const _hsElMin0 = sess.started ? Math.floor(hsGetElapsedMs(sess) / 60000) : 0;
+    const _hsManual = !sess.started || _hsElMin0 < 5;
+    if (_hsManual) {
+      if (minutes > 60) { minutes = 60; try { if (minEl) minEl.value = '60'; } catch (_e) {} }
+      if (minutes && !sess._manualLogged) { hsFailLog('manual_min:' + minutes + (sess.started ? '(timer' + _hsElMin0 + ')' : ''), dayKey); sess._manualLogged = true; }
+    }
+    if (sess.started && !_hsManual) {
       const _elMin = Math.floor(hsGetElapsedMs(sess) / 60000);
       if (minutes > _elMin + 5) { hsFailLog('minutes_cap:' + minutes + '>' + _elMin, dayKey); minutes = _elMin; try { if (minEl) minEl.value = String(minutes); sess.minutesManual = String(minutes); hsSetSession(sess); } catch (_e) {} alert('⏱ タイマーで はかった 時間は ' + _elMin + '分 だったよ。' + _elMin + '分で 出すね。'); }
     }
     if (!minutes && !hsIsRestDay(dayKey) && !sess.zeroMinAsked) {
-      const ans = prompt('⏱ やった時間（分）を 入れてね。「OK」で 提出するよ。', String(minutes || ''));
+      const ans = prompt('⏱ やった時間（分）を 入れてね。「OK」で 提出するよ。' + (_hsManual ? '（タイマーなしは 60分まで）' : ''), String(minutes || ''));
       if (ans === null) { _hsStop('not_started_cancel', ''); return; }
-      minutes = Math.max(0, Math.min(600, parseInt(String(ans).replace(/[０-９]/g, (d) => String.fromCharCode(d.charCodeAt(0) - 0xFEE0)), 10) || 0));
+      minutes = Math.max(0, Math.min(_hsManual ? 60 : 600, parseInt(String(ans).replace(/[０-９]/g, (d) => String.fromCharCode(d.charCodeAt(0) - 0xFEE0)), 10) || 0));
       if (!minutes) { _hsStop('not_started_zero', 'やった時間（分）を 数字で 入れてね。'); return; }
       try { if (minEl) minEl.value = String(minutes); } catch (_e) {}
       if (!sess.started) hsFailLog('not_started_manual:' + minutes, dayKey);
