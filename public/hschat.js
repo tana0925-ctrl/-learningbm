@@ -1043,15 +1043,27 @@
     var step = c.step;
     if (c.waiting) {
       var noBack = /More$/.test(String(c.waiting));   // HSSAME_V2 同じ 答えの あとは 書いて すすむ（もどって とばせない）
+      // HSKEEPIN_V1（2026-12-10「送るが おせない」）よみこみ（候補・メニューなど）が あとから とどいて 画面を かきなおすと、
+      //   書いている とちゅうの 文が 消えて「送る」を おしても 何も おきなかった → 書いた 文と カーソルを のこす
+      var _oldIn = document.getElementById('hsChatIn');
+      var _keepV = (_oldIn && foot._w === c.waiting) ? _oldIn.value : '', _hadFocus = !!(_oldIn && document.activeElement === _oldIn);
+      if (_oldIn && foot._w === c.waiting && foot._noBack === noBack) return;   // 同じ 入力らんの ままなら かきなおさない
+      foot._w = c.waiting; foot._noBack = noBack;
       foot.innerHTML = inputRow(c.waiting === 'min' ? '例：25' : (noBack ? '今日だけの ことを 書いてな' : 'ここに書いてな'), c.waiting === 'min')
         + (noBack ? '' : btns([{ label: 'もどる（ボタンでえらぶ）', cls: 'sub' }], 'one'));
       var inp = document.getElementById('hsChatIn');
-      document.getElementById('hsChatSend').onclick = function () { typed(inp.value); };
-      inp.onkeydown = function (e) { if (e.key === 'Enter') typed(inp.value); };
+      if (_keepV) inp.value = _keepV;
+      var _send = function () {
+        if (!String(inp.value || '').trim()) { inp.placeholder = '✏️ ここに 書いてから「送る」を おしてな'; inp.style.borderColor = '#ef4444'; try { inp.focus(); } catch (e) {} return; }
+        var _v = inp.value; inp.value = ''; inp.style.borderColor = ''; typed(_v);
+      };
+      document.getElementById('hsChatSend').onclick = _send;
+      inp.onkeydown = function (e) { if (e.key === 'Enter' && !e.isComposing) _send(); };
       if (!noBack) bind(foot.querySelector('.hc-ch'), [function () { act(function (s2, c2) { c2.waiting = ''; }); }]);
-      setTimeout(function () { try { inp.focus(); } catch (e) {} }, 50);
+      if (!_oldIn || _hadFocus || !_keepV) setTimeout(function () { try { inp.focus(); } catch (e) {} }, 50);
       return;
     }
+    foot._w = '';
     if (step === 'todo') {
       var o = todoOpts();
       h = btns(o) + (_cands ? '' : '<div class="hc-note">カルテと計画を よみこみ中…</div>');
