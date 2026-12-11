@@ -11674,14 +11674,14 @@ app.get('/', async (c) => {
       // 🪞 MAEJIBUN_V1 前の自分とくらべる・来週やってみたいこと。中身は public/maejibun.js。
       t = t.replace('</body>', '<script src="/maejibun.js?v=1"></script></body>')
       // 👆 KANTAN_REF_V1 かんたんふりかえり（タップで答える振り返り）・阪神マンの1タップ案内・アプリを開いた日。中身は public/kantanref.js。
-      t = t.replace('</body>', '<script src="/kantanref.js?v=1"></script></body>')
+      t = t.replace('</body>', '<script src="/kantanref.js?v=2"></script></body>')
       // 📖 MINNA_FURI_V1 みんなのふりかえり（のせてもいいよ・読むページ）。中身は public/minnafuri.js。
       t = t.replace('</body>', '<script src="/minnafuri.js?v=4"></script></body>')
       // 🔄 WEEKREF2_V1 週の振り返り：先週決めたこと・今週の記録・考える問い・🏫学校での学び・友だちの見本。中身は public/weekref2.js（kantanref.js の欄に入る）。
-      t = t.replace('</body>', '<script src="/weekref2.js?v=2"></script></body>')
+      t = t.replace('</body>', '<script src="/weekref2.js?v=3"></script></body>')
       // 💬 HSCHAT_V1 阪神マンと はじめる家庭学習（対話で すすめる入口・タイマー・振り返り → いつもの提出）。中身は public/hschat.js。
       // ✍️ HSSIGN_V1 対話にサポーターのサイン（hschat.js v=2）／🗣 HSTALK_V1 受け止め・前の自分・もう一歩（hschat.js v=4）／▶ READY_V1 スタートの前に聞く（v=5）／💬 HSWEEKCHAT_V1 阪神マンとふりかえる（週の振り返りを対話で）。中身は public/hsweekchat.js。
-      t = t.replace('</body>', '<script src="/pjgift.js?v=9"></script><script src="/coinlog.js?v=1"></script><script src="/jpmap.js?v=1"></script><script src="/hsextra.js?v=1"></script><script src="/hscheck.js?v=4"></script><script src="/sakanobori.js?v=2"></script><script src="/hsredo.js?v=7"></script><script src="/hslate.js?v=4"></script><script src="/missiontop.js?v=8"></script><script src="/hsadvice.js?v=4"></script><script src="/chitosele.js?v=1"></script><script src="/manabi-nav.js?v=1"></script><script src="/hschat.js?v=20"></script><script src="/hsweekchat.js?v=2"></script></body>')
+      t = t.replace('</body>', '<script src="/pjgift.js?v=9"></script><script src="/coinlog.js?v=1"></script><script src="/jpmap.js?v=1"></script><script src="/hsextra.js?v=1"></script><script src="/hscheck.js?v=4"></script><script src="/sakanobori.js?v=2"></script><script src="/hsredo.js?v=7"></script><script src="/hslate.js?v=4"></script><script src="/missiontop.js?v=8"></script><script src="/hsadvice.js?v=4"></script><script src="/chitosele.js?v=1"></script><script src="/manabi-nav.js?v=1"></script><script src="/hschat.js?v=20"></script><script src="/hsweekchat.js?v=3"></script></body>')
       // 📮 TEISHUTSU_V1 提出状況のアドバイス（今週の家庭学習の一言・📮まだの提出物）。中身は public/teishutsu.js（hschat.js の対話の最初にも一言）。
       t = t.replace('</body>', '<script src="/teishutsu.js?v=1"></script></body>')
       // ===== hs-photo-submit-20260911 =====

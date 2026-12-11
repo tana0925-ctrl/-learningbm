@@ -112,6 +112,7 @@ async function screenSend(d) {
   await sleep(80)
   await clickW('pr', 'some'); await clickW('reason', 'time')
   await clickV('self', 'good'); await clickV('reason', 'best:u-hi'); await clickV('next', 'change'); await clickV('how', 'time')
+  q('#kantanWhy').value = '算数の 比の 問題で 9問 せいかい できた'
   q('#kantanAdd').value = '夜ごはんの前に やる'
   await clickV('mood', 'sun')
   await clickW('topic', '0'); await clickW('learned', 'know'); await clickW('more', '0'); await clickW('qc', '1')
@@ -123,10 +124,12 @@ async function chatSend(d) {
   await d.openChat()
   await d.click('ちょっと'); await d.click('時間が なかった')
   await d.click('見た！')
-  await d.click('よくできた'); await d.click('で 9問 せいかい'); await d.click('やり方を 変える'); await d.click('時間')
-  await d.type('夜ごはんの前に やる')
+  await d.click('よくできた'); await d.type('算数の 比の 問題で 9問 せいかい できた。表を かいたから')
+  await d.click('やり方を 変える'); await d.click('時間')
+  await d.type('月・水の 夜ごはんの前に 比の 問題を 2問ずつ とく')
   await d.click('はれ')
-  await d.click('算数：比の利用'); await d.click('「比の利用」の ことが わかった'); await d.click('家で もう一度 ためしたい'); await d.click('まちがいを 見なおした')
+  await d.click('算数：比の利用'); await d.type('比の 表を つかうと くらべやすいと わかった'); await d.type('友だちが 表で 説明してくれた とき')
+  await d.click('家で もう一度 ためしたい'); await d.click('まちがいを 見なおした'); await d.type('まちがいに 気づくと 次に いかせるから')
 }
 
 await t('1 入口「💬 阪神マンとふりかえる」が 週の振り返りの らん（かんたんふりかえりの上）に出る・いまの画面はそのまま', async () => {
@@ -143,7 +146,7 @@ await t('2 質問の順番：見本（こんなふうに書いた人がおるで
   await chatSend(d)
   const L = d.log()
   const idx = (s) => L.findIndex((x) => x.indexOf(s) >= 0)
-  const order = ['いっしょに ふりかえろか', 'こんなふうに 書いた人が おるで', '先週 決めたこと、どうだった？', '今週の きろく、見てみよか', '今週の 自分の 学びは', 'なんで そう思う？', '次は どうする？', 'なにを 変えてみる？', 'ひとこと あったら', '今週の 気もちは？', '学校での 学びも', 'わかったこと・できるように', 'もっと 知りたい', '今週の 考える問い', 'まとめると']
+  const order = ['いっしょに ふりかえろか', 'こんなふうに 書いた人が おるで', '先週 決めたこと、どうだった？', '今週の きろく、見てみよか', '今週の 自分の 学びは', 'なんで そう思う？', '次は どうする？', 'なにを 変えてみる？', '具体的に 何を・いつ・どうやって', '今週の 気もちは？', '学校での 学びも', 'わかったこと・できるように', 'どんな 場面やった？', 'もっと 知りたい', '今週の 考える問い', 'なんで そう 思う？ 理由', 'まとめると']
   order.forEach((s) => ok(idx(s) >= 0, 'ない: ' + s))
   for (let i = 1; i < order.length; i++) ok(idx(order[i - 1]) < idx(order[i]), '順番: ' + order[i - 1] + ' → ' + order[i])
   ok(L[idx('こんなふうに')].indexOf('計算を毎日5分つづけたら') >= 0, '採用された 見本の文'); ok(L.join('').indexOf('自分の') < 0 || L[idx('こんなふうに')].indexOf('「自分の」') < 0, '自分の分は 見本にしない')
@@ -160,14 +163,13 @@ await t('3 対話で出す → いまの画面と 同じ提出（weekly-reflecti
   const b = await device(); await chatSend(b); await b.click('これで 出す'); await sleep(80)
   for (const u of ['/api/student/weekly-reflection', '/api/student/week-ref2', '/api/student/kantan-ref']) {
     eq(a.posts(u).length, 1, '画面: ' + u); eq(b.posts(u).length, 1, '対話: ' + u)
-    const x = a.posts(u)[0].body, y = b.posts(u)[0].body
-    delete x.addedChars; delete y.addedChars
-    eq(JSON.stringify(y), JSON.stringify(x), '同じ中身: ' + u)
-  }
+  }   // WEEKDEEP_V1 対話は じぶんの ことばが 入るので、画面（ボタン）と 中身は 同じに ならない。同じ 道で 届くことを 見る
   const r = b.posts('/api/student/weekly-reflection')[0].body
   eq(r.weekKey, WK, '今週'); ok(r.goodPoint.indexOf('◎ よくできた ／ なんで：') === 0, '項目欄 good_point'); ok(r.nextAction.indexOf('次：やり方を 変える（時間）') === 0, '項目欄 next_action')
   ok(r.freeText.indexOf('今週の 自分の 学びは ◎よくできた。') === 0, '自由欄の文（いつもの形）')
   ok(r.freeText.indexOf('先週 決めたことは ちょっと できた（時間が なかった）') >= 0 && r.freeText.indexOf('学校では 算数の「比の利用」') >= 0, '先週決めたこと・学校での学びも 文に')
+  ok(r.goodPoint.indexOf('表を かいたから') >= 0, 'なんで（じぶんの ことば）'); ok(r.freeText.indexOf('2問ずつ とく') >= 0, '具体的な 次の計画')
+  const w2b = b.posts('/api/student/week-ref2')[0].body; ok(w2b.school.learned.indexOf('（友だちが 表で 説明してくれた とき）') >= 0, 'わかった きっかけ'); eq(w2b.q.text, 'まちがいに 気づくと 次に いかせるから', '問いの 理由')
   eq(b.posts('/api/student/weekly-plan').length, 1, '週の計画（金曜の振り返り）にも いつもどおり')
 })
 
@@ -185,7 +187,7 @@ await t('4 出したあと：🪙20コイン（サーバの返事どおり・1�
 })
 async function chatSend2(d) {   // 見本なし・学校と問いは とばす・じぶんの ことば
   await d.click('できた'); await d.click('見た！'); await d.click('まあまあ'); await d.type('かけ算が はやく なった')
-  await d.click('このまま つづける'); await d.click('なし'); await d.click('えらばない'); await d.click('とばす'); await d.click('とばす')
+  await d.click('このまま つづける'); await d.type('火曜と 木曜に かけ算の プリントを 1まい やる'); await d.click('えらばない'); await d.click('とばす'); await d.click('とばす')
 }
 
 await t('5 じぶんの ことばだけ でも出せる（なんで・ひとこと・問い）・先週の約束が無い週は とばす・見本が無ければ出さない', async () => {
@@ -195,15 +197,16 @@ await t('5 じぶんの ことばだけ でも出せる（なんで・ひとこ�
   ok(d.log().some((x) => x.indexOf('今週の 計画、どうだった？') >= 0), '約束が無ければ 今週の計画')
   await d.click('とばす'); await d.click('見た！'); await d.click('もう少し')
   await d.type('時間が つくりにくかった')
-  await d.click('このまま つづける'); await d.type('朝に やる'); await d.click('くもり')
-  await d.click('国語'); await d.type('音読が すらすら できた'); await d.type('ほかの 物語も 読みたい')
+  await d.click('このまま つづける'); await d.type('朝に やる')
+  ok(d.log().some((x) => x.indexOf('もうちょっと 具体的に') >= 0), 'うすい 計画には 聞きかえす'); await d.type('毎朝 7時に 漢字を 5こ 書く'); await d.click('くもり')
+  await d.click('国語'); await d.type('音読が すらすら できた'); await d.type('家で 3回 よんだ とき'); await d.type('ほかの 物語も 読みたい')
   await d.type('声に 出すと おぼえやすい')
   await d.click('これで 出す'); await sleep(60)
   const r = d.posts('/api/student/weekly-reflection')[0].body
   ok(r.goodPoint.indexOf('△ もう少し ／ なんで：時間が つくりにくかった') === 0, 'なんで（じぶんの ことば）')
-  ok(r.nextAction.indexOf('次：このまま つづける　朝に やる') === 0, 'ひとこと')
+  ok(r.nextAction.indexOf('次：このまま つづける　朝に やる。毎朝 7時に 漢字を 5こ 書く') === 0, '具体的な 計画（聞きかえし こみ）')
   const w2 = d.posts('/api/student/week-ref2')[0].body
-  eq(w2.school.subj, '国語'); eq(w2.school.learned, '音読が すらすら できた'); eq(w2.school.more, 'ほかの 物語も 読みたい'); eq(w2.q.text, '声に 出すと おぼえやすい'); eq(w2.q.choice, -1)
+  eq(w2.school.subj, '国語'); eq(w2.school.learned, '音読が すらすら できた（家で 3回 よんだ とき）'); eq(w2.school.more, 'ほかの 物語も 読みたい'); eq(w2.q.text, '声に 出すと おぼえやすい'); eq(w2.q.choice, -1)
   eq(w2.promise.result, '', '先週の約束は とばした')
 })
 
@@ -243,7 +246,7 @@ await t('8 とじても つづきから・「さいしょから」で やり直�
   await d.click('できた'); await d.click('見た！')
   d.w.document.getElementById('hsWChatX').click(); await d.openChat()
   ok(d.foot().textContent.indexOf('よくできた') >= 0, '◎○△の問いから つづき')
-  await d.click('よくできた'); await d.click('で 9問 せいかい'); await d.click('このまま つづける'); await d.click('なし'); await d.click('えらばない'); await d.click('とばす'); await d.click('とばす')
+  await d.click('よくできた'); await d.type('算数の 比の 問題で 9問 せいかい できた'); await d.click('このまま つづける'); await d.type('火曜と 木曜に 比の 問題を 2問 とく'); await d.click('えらばない'); await d.click('とばす'); await d.click('とばす')
   await d.click('さいしょから'); await sleep(80)
   ok(d.foot().textContent.indexOf('できた') >= 0 && d.log().filter((x) => x.indexOf('いっしょに ふりかえろか') >= 0).length === 1, 'さいしょから')
   const e = await device({ data: Object.assign(serverData(), { kantan: { ok: false, status: {} } }) }); await e.openChat()

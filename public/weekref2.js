@@ -92,7 +92,7 @@
     }
     if (A.subj) {
       var s = '学校では ' + A.subj + (A.theme ? 'の「' + A.theme + '」' : '') + 'が 心に のこった。';
-      if (A.learned) s += end(cut(A.learned, 60));
+      if (A.learned) s += end(cut(A.learned, 80));
       if (A.more) s += 'これから ' + end(cut(A.more, 40));
       out.push(s);
     }

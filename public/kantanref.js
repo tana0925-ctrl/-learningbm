@@ -157,8 +157,8 @@
   }
   function find(list, k) { for (var i = 0; i < list.length; i++) if (list[i] && list[i].k === k) return list[i]; return null; }
   function howLabel(k) { for (var i = 0; i < HOWS.length; i++) if (HOWS[i].k === k) return HOWS[i].label.replace(/^\S+\s/, ''); return ''; }
-  function reasonFree() { if (_ovr) return String(_ovr.why || '').replace(/[\r\n\t]/g, ' ').trim().slice(0, 60); return String((document.getElementById('kantanWhy') || {}).value || '').replace(/[\r\n\t]/g, ' ').trim().slice(0, 60); }
-  function addFree() { if (_ovr) return String(_ovr.add || '').replace(/[\r\n\t]/g, ' ').trim().slice(0, 60); return String((document.getElementById('kantanAdd') || {}).value || '').replace(/[\r\n\t]/g, ' ').trim().slice(0, 60); }
+  function reasonFree() { if (_ovr) return String(_ovr.why || '').replace(/[\r\n\t]/g, ' ').trim().slice(0, 100); return String((document.getElementById('kantanWhy') || {}).value || '').replace(/[\r\n\t]/g, ' ').trim().slice(0, 100); }
+  function addFree() { if (_ovr) return String(_ovr.add || '').replace(/[\r\n\t]/g, ' ').trim().slice(0, 100); return String((document.getElementById('kantanAdd') || {}).value || '').replace(/[\r\n\t]/g, ' ').trim().slice(0, 100); }
   function nextPhrase(d) {
     var c = find(nextList(d), _sel.next); if (!c) return '';
     if (c.k === 'change' && _sel.how) return '次は ' + howLabel(_sel.how) + 'を 変えてみる';
@@ -181,7 +181,19 @@
     try { if (window.WEEKREF2) { var ex = window.WEEKREF2.composeExtra(); if (ex) parts.push(ex); } } catch (e) {}   /* WEEKREF2_V1 先週決めたこと・学校での学び・考える問い */
     return parts.join('');
   }
-  function ready() { return !!(_sel.self && (_sel.reason || reasonFree()) && _sel.next && (_sel.next !== 'change' || _sel.how)); }
+  // WEEKDEEP_V1（2026-12-11 先生「全部 選択式だと 深まらない」）②の わけと ③の 次の計画は じぶんの ことばで 書く（えらぶ だけでは 出せない）
+  function wlen(t) { return Array.from(String(t || '').replace(/[\s　、。,.！!？?…・「」]/g, '')).length; }
+  function deepOk(t, n) { if (wlen(t) < n) return false; try { if (window.hsVague && window.hsVague('ref', t)) return false; } catch (e) {} return true; }
+  function missing() {
+    var m = [];
+    if (!_sel.self) m.push('①');
+    if (!deepOk(reasonFree(), 10)) m.push('②の わけ');
+    if (!_sel.next || (_sel.next === 'change' && !_sel.how)) m.push('③');
+    if (!deepOk(addFree(), 8)) m.push('③の 計画');
+    return m;
+  }
+  function ready() { return !missing().length; }
+  function notReadyLabel() { var m = missing(); return m.length ? '✏️ ' + m.join('・') + 'を 書くと 出せるよ' : ''; }
 
   // ───────── 欄を描く ─────────
   var CSS = '#kantanRef,#kantanKarte{background:#fff;border:2px solid #fdba74;border-radius:14px;padding:10px 12px;color:#7c2d12}'
@@ -225,21 +237,21 @@
     if (!d) { box.innerHTML = '<div style="font-size:12.5px;color:#b45309">👆 かんたんふりかえりを よみこみ中…</div>'; return; }
     var keepWhy = reasonFree(), keepAdd = addFree();
     var st = d.status || {};
-    var h = '<div style="font-weight:900;font-size:15px;color:#c2410c">👆 かんたんふりかえり <span style="font-weight:600;font-size:11.5px;color:#b45309">（えらぶだけで できるよ。書きたいことは 下の らんにも 書けるよ）</span></div>';
+    var h = '<div style="font-weight:900;font-size:15px;color:#c2410c">👆 かんたんふりかえり <span style="font-weight:600;font-size:11.5px;color:#b45309">（えらぶ ところと、じぶんの ことばで 書く ところが あるよ）</span></div>';
     if (window.WEEKREF2) h += '<div id="wr2Top"></div>';   /* WEEKREF2_V1 友だちの見本・先週決めたこと・今週の記録 */
     h += '<div class="kq">① 今週の 自分の 学びは？ <small>（じぶんの 見立てで OK）</small></div>';
     h += '<div class="kc">' + MARKS.map(function (m) { return '<button type="button" class="kb kbig' + (_sel.self === m.k ? ' on' : '') + '" data-key="self" data-v="' + m.k + '"><b>' + m.sym + '</b>' + m.label + '</button>'; }).join('') + '</div>';
     if (d.prev && d.prev.markLabel && !window.WEEKREF2) h += '<div style="font-size:11.5px;color:#92400e;margin-top:3px">🕰 先週の あなたは「' + esc(d.prev.markLabel) + '」' + (d.prev.nextText ? '・' + esc(d.prev.nextText) : '') + '</div>';
-    h += '<div class="kq">② なんで そう思う？ <small>（アプリの きろくから。1つ えらぶか、じぶんの ことばで）</small></div>' + chips(reasonList(d), 'reason');
-    h += '<div class="kx"><input id="kantanWhy" type="text" maxlength="60" placeholder="じぶんの ことばで（なくても OK）" value="' + esc(keepWhy) + '"></div>';
+    h += '<div class="kq">② なんで そう思う？ <small>（アプリの きろくは ヒント。どの 教科の、どんな ところが どうだったかを じぶんの ことばで 書こう）</small></div>' + chips(reasonList(d), 'reason');
+    h += '<div class="kx"><input id="kantanWhy" type="text" maxlength="100" placeholder="✏️ 書こう（例：算数の 割合の 文章題が 3問 とけた。図を かいたら わかった）" value="' + esc(keepWhy) + '"></div>';
     h += '<div class="kq">③ 次 どうする？</div>' + chips(nextList(d), 'next');
     if (_sel.next === 'change') h += '<div class="kx"><span style="font-size:12.5px;font-weight:800">なにを 変える？</span>' + chips(HOWS, 'how', 'ksm').replace('<div class="kc">', '<div class="kc" style="display:inline-flex">') + '</div>';
-    h += '<div class="kx"><span style="font-size:12.5px;font-weight:800">✏️ 一言</span><input id="kantanAdd" type="text" maxlength="60" placeholder="なくても だいじょうぶ（例：夜ごはんの前に やる）" value="' + esc(keepAdd) + '"></div>';
+    h += '<div class="kx"><span style="font-size:12.5px;font-weight:800">✏️ 来週の 計画（何を・いつ・どうやって）</span><input id="kantanAdd" type="text" maxlength="100" placeholder="例：月・水の 夜ごはんの前に、まちがえた 問題を 2問ずつ とき直す" value="' + esc(keepAdd) + '"></div>';
     h += '<div class="kq">④ 今週の 気もち <small>（えらばなくても OK）</small></div><div class="kc">' + MOODS.map(function (m) { return '<button type="button" class="kb ksm' + (_sel.mood === m.k ? ' on' : '') + '" data-key="mood" data-v="' + m.k + '">' + m.icon + ' ' + m.label + '</button>'; }).join('') + '</div>';
     if (window.WEEKREF2) h += '<div id="wr2Bottom"></div>';   /* WEEKREF2_V1 🏫学校での学び・考える問い */
     var txt = compose(d);
     h += '<div class="kp" id="kantanPrev">' + (txt ? esc(txt) : '<span style="color:#b45309">えらぶと、ここに ふりかえりの 文が できるよ</span>') + '</div>';
-    h += '<button type="button" class="ks" id="kantanSend"' + (ready() ? '' : ' disabled') + '>' + (ready() ? '👆 これで 出す' + (st.rewarded ? '' : '（🪙' + (d.reward || 20) + 'コイン）') : '①②③を えらぶと 出せるよ') + '</button>';
+    h += '<button type="button" class="ks" id="kantanSend"' + (ready() ? '' : ' disabled') + '>' + (ready() ? '👆 これで 出す' + (st.rewarded ? '' : '（🪙' + (d.reward || 20) + 'コイン）') : notReadyLabel()) + '</button>';
     h += '<div class="kmsg" id="kantanMsg">' + (st.wrote ? '✅ 今週の ふりかえりは 出してあるよ。出しなおしても だいじょうぶ' : '') + '</div>';
     box.innerHTML = h;
     box.className = 'kantanW';
@@ -250,7 +262,7 @@
       if (k === 'next' && v !== 'change') _sel.how = '';
       draw();
     };
-    var upd = function () { var pv = document.getElementById('kantanPrev'); var t2 = compose(_d); if (pv) pv.innerHTML = t2 ? esc(t2) : ''; var sb2 = document.getElementById('kantanSend'); if (sb2) { sb2.disabled = !ready(); sb2.textContent = ready() ? '👆 これで 出す' + ((_d.status || {}).rewarded ? '' : '（🪙' + (_d.reward || 20) + 'コイン）') : '①②③を えらぶと 出せるよ'; } };
+    var upd = function () { var pv = document.getElementById('kantanPrev'); var t2 = compose(_d); if (pv) pv.innerHTML = t2 ? esc(t2) : ''; var sb2 = document.getElementById('kantanSend'); if (sb2) { sb2.disabled = !ready(); sb2.textContent = ready() ? '👆 これで 出す' + ((_d.status || {}).rewarded ? '' : '（🪙' + (_d.reward || 20) + 'コイン）') : notReadyLabel(); } };
     var wy = document.getElementById('kantanWhy'); if (wy) wy.oninput = upd;
     var ad = document.getElementById('kantanAdd'); if (ad) ad.oninput = upd;
     var sb = document.getElementById('kantanSend'); if (sb) sb.onclick = send;

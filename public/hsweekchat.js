@@ -32,7 +32,13 @@
     promiseOther: 'ことばで 書いてな',
     facts: '今週の きろく、見てみよか📊',
     self: '今週の 自分の 学びは どうやった？（じぶんの 見立てで ええで）',
-    reason: 'なんで そう思う？ アプリの きろくから えらんでも、じぶんの ことばでも ええで',
+    reason: 'なんで そう思う？ じぶんの ことばで 教えてな。どの 教科の、どんな ところが どうやったか 書けると ええで',
+    deepReason: 'ええな！ もうちょっと くわしく 聞かせて。どの 教科の、どの 問題（ところ）で、何が どうなった？',
+    plan: 'じゃあ 来週は、具体的に 何を・いつ・どうやって する？',
+    deepPlan: 'もうちょっと 具体的に いこか。「何曜日に」「何を」「どれだけ」が 入ると、来週の 自分が うごきやすいで',
+    deepLearned: 'ええやん！ どんな ことが わかった？ 授業で 出てきた ことばや 例を 1つ 入れて 書いてみて',
+    learnedWhy: 'それが わかったのは、どんな 場面やった？（友だちの 考え・自分で ためしたこと・先生の 説明 など）',
+    qWhy: 'なんで そう 思う？ 理由を 書いてな',
     next: '次は どうする？',
     how: 'なにを 変えてみる？',
     add: 'ひとこと あったら 書いてな（なくても ええで）',
@@ -146,7 +152,7 @@
   function goSelf() { say('b', SAY.self); C.step = 'self'; }
   function goReason() { say('b', SAY.reason); C.step = 'reason'; }
   function goNext() { say('b', SAY.next); C.step = 'next'; }
-  function goAdd() { say('b', SAY.add); C.step = 'add'; }
+  function goAdd() { say('b', SAY.plan); C.step = 'add'; }
   function goMood() { say('b', SAY.mood); C.step = 'mood'; }
   function goSchool() {
     if (!_d2) { goQuestion(); return; }
@@ -207,16 +213,30 @@
   }
 
   // ───────── 入力された文 ─────────
+  // 🔎 WEEKDEEP_V1（2026-12-11 先生「全部 選択式だと 深まらない」）大事な ところは じぶんの ことばで。うすい 答えには 2回まで 聞きかえす
+  function shallow(v, min) {
+    var t = String(v || '').replace(/[\s　、。,.！!？?…・〜～ー「」『』()（）]/g, '');
+    if (Array.from(t).length < (min || 10)) return true;
+    try { if (window.hsVague && window.hsVague('ref', v)) return true; } catch (e) {}
+    return false;
+  }
+  function deep(key, v, ask, min) {   // うすければ 聞きかえして true（2回まで）
+    C.tries = C.tries || {};
+    if (shallow(v, min) && (C.tries[key] || 0) < 2) { C.tries[key] = (C.tries[key] || 0) + 1; say('b', ask); C.waiting = key; return true; }
+    return false;
+  }
   function typed(v) {
-    v = cut(v, 60); if (!v) return;
+    v = cut(v, 100); if (!v) return;
     var w = C.waiting; C.waiting = '';
     say('m', v);
     if (w === 'promiseWhy') { C.a.reason = 'other'; C.a.note = cut(v, 40); goFacts(); }
-    else if (w === 'reason') { C.a.rsel = ''; C.a.why = v; goNext(); }
-    else if (w === 'add') { C.a.add = v; goMood(); }
-    else if (w === 'learned') { C.a.learned = v; say('b', SAY.more); C.step = 'more'; }
+    else if (w === 'reason') { C.a.rsel = ''; C.a.why = C.a.why && C.tries && C.tries.reason ? cut(C.a.why + '。' + v, 100) : v; if (!deep('reason', v, SAY.deepReason)) goNext(); }
+    else if (w === 'add') { C.a.add = C.a.add && C.tries && C.tries.add ? cut(C.a.add + '。' + v, 100) : v; if (!deep('add', v, SAY.deepPlan)) goMood(); }
+    else if (w === 'learned') { C.a.learned = C.a.learned && C.tries && C.tries.learned ? cut(C.a.learned + '。' + v, 50) : cut(v, 50); if (!deep('learned', v, SAY.deepLearned, 8)) { say('b', SAY.learnedWhy); C.step = 'learnedWhy'; } }
+    else if (w === 'learnedWhy') { C.a.learned = cut(C.a.learned + '（' + v, 79) + '）'; say('b', SAY.more); C.step = 'more'; }
     else if (w === 'more') { C.a.more = cut(v, 40); goQuestion(); }
     else if (w === 'q') { C.a.qt = v; goQuestion2(); }
+    else if (w === 'qWhy') { C.a.qt = v; goQuestion2(); }
     draw();
   }
   function goQuestion2() { goConfirm(); }
@@ -324,16 +344,14 @@
       render([{ btns: K().MARKS.map(function (m) { return { label: m.sym + ' ' + m.label, cls: 'big', f: function () { say('m', m.sym + ' ' + m.label); a.self = m.k; K().set({ self: m.k }); goReason(); } }; }), cls: 'three' }]);
     } else if (step === 'reason') {
       K().set({ self: a.self });
-      var rl = K().reasons();
-      render([{ btns: rl.map(function (o) { return { label: o.label, f: function () { say('m', o.label); a.rsel = o.k; a.why = ''; goNext(); } }; }) },
-        { lab: '✏️ じぶんの ことばで', input: 'たとえば：わり算が はやく できた', max: 60 }]);
+      render([{ lab: '✏️ じぶんの ことばで（どの 教科の、どんな ところが どうだった？）', input: 'たとえば：算数の 割合の 文章題が 3問 とけた。図を かいたら わかった', max: 100 }]);
       C.waiting = 'reason';
     } else if (step === 'next') {
       render([{ btns: K().nexts().map(function (o) { return { label: o.label, f: function () { say('m', o.label); a.next = o.k; a.how = ''; if (o.k === 'change') { say('b', SAY.how); C.step = 'how'; } else goAdd(); } }; }), cls: 'one' }]);
     } else if (step === 'how') {
       render([{ btns: K().HOWS.map(function (o) { return { label: o.label, cls: 'big', f: function () { say('m', o.label); a.how = o.k; goAdd(); } }; }), cls: 'three' }]);
     } else if (step === 'add') {
-      render([{ input: 'たとえば：夜ごはんの前に やる', max: 60 }, { btns: [{ label: '⏭ なし', cls: 'sub', f: function () { say('m', '⏭ なし'); a.add = ''; goMood(); } }], cls: 'one' }]);
+      render([{ lab: '✏️ 何を・いつ・どうやって', input: 'たとえば：月・水の 夜ごはんの前に、まちがえた 割合の 問題を 2問ずつ とき直す', max: 100 }]);
       C.waiting = 'add';
     } else if (step === 'mood') {
       render([{ btns: K().MOODS.map(function (m) { return { label: m.icon + ' ' + m.label, cls: 'big', f: function () { say('m', m.icon + ' ' + m.label); a.mood = m.k; goSchool(); } }; }), cls: 'three' },
@@ -346,18 +364,23 @@
       parts.push({ btns: [{ label: '⏭ とばす', cls: 'sub sm', f: function () { say('m', '⏭ とばす'); a.subj = ''; a.theme = ''; a.learned = ''; a.more = ''; goQuestion(); } }], cls: 'one' });
       render(parts);
     } else if (step === 'learned') {
-      render([{ btns: learnedList(a.theme).map(function (x) { return { label: x.s, f: function () { say('m', x.s); a.learned = x.s; say('b', SAY.more); C.step = 'more'; } }; }) },
-        { lab: '✏️ じぶんの ことばで', input: 'たとえば：比の 表の 使い方が わかった', max: 60 }]);
+      render([{ lab: '✏️ じぶんの ことばで（授業で 出てきた ことばや 例を 入れて）', input: 'たとえば：比の 表を つかうと、どちらが 多いか くらべやすいと わかった', max: 100 }]);
       C.waiting = 'learned';
+    } else if (step === 'learnedWhy') {
+      render([{ lab: '✏️ どんな 場面で？', input: 'たとえば：友だちが 表に 線を ひいて 説明してくれた とき', max: 60 }]);
+      C.waiting = 'learnedWhy';
     } else if (step === 'more') {
       render([{ btns: MORES.map(function (m) { return { label: m, f: function () { say('m', m); a.more = m; goQuestion(); } }; }).concat([{ label: '⏭ なし', cls: 'sub', f: function () { say('m', '⏭ なし'); a.more = ''; goQuestion(); } }]) },
         { lab: '✏️ じぶんの ことばで', input: 'たとえば：家で 比の 問題を つくってみたい', max: 40 }]);
       C.waiting = 'more';
     } else if (step === 'q') {
       var q = _d2.question;
-      render([{ btns: q.choices.map(function (c, i) { return { label: c, f: function () { say('m', c); a.qc = i; goConfirm(); } }; }).concat([{ label: '⏭ とばす', cls: 'sub', f: function () { say('m', '⏭ とばす'); a.qc = -1; a.qt = ''; goConfirm(); } }]) },
+      render([{ btns: q.choices.map(function (c, i) { return { label: c, f: function () { say('m', c); a.qc = i; say('b', SAY.qWhy); C.step = 'qWhy'; } }; }).concat([{ label: '⏭ とばす', cls: 'sub', f: function () { say('m', '⏭ とばす'); a.qc = -1; a.qt = ''; goConfirm(); } }]) },
         { lab: '✏️ じぶんの ことばで', input: 'じぶんの 考え', max: 60 }]);
       C.waiting = 'q';
+    } else if (step === 'qWhy') {
+      render([{ lab: '✏️ 理由', input: 'たとえば：〜だから、〜だと 思う', max: 80 }, { btns: [{ label: '⏭ とばす', cls: 'sub sm', f: function () { say('m', '⏭ とばす'); goConfirm(); } }], cls: 'one' }]);
+      C.waiting = 'qWhy';
     } else if (step === 'confirm') {
       var rewarded = !!(_st && _st.rewarded);
       render([{ btns: [{ label: '📤 これで 出す' + (rewarded ? '' : '（🪙' + ((_st && _st.reward) || 20) + 'コイン）'), cls: 'main', f: send }, { label: '🔁 さいしょから', cls: 'sub', f: restart }] }]);
