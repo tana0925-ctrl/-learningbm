@@ -918,7 +918,8 @@ function lite3D(w) {
         try { w.addEventListener('error', function (ev) { pjLog('game_err', (ev && ev.message || '') + ' @' + (ev && ev.lineno || '')); }); w.addEventListener('unhandledrejection', function (ev) { pjLog('game_rej', String(ev && ev.reason && (ev.reason.message || ev.reason) || '')); }); } catch (_e) {}
         var go = function (n) {
           if (!$('mkF')) return;
-          if (w.__pjStart && w.__pjEval) { try { onReady(w, info); var l = $('mkL'); if (l) l.remove(); blankCheck(w, title); } catch (e) { try { console.error('pj game', e); } catch (_e) {} fail('ready', e && e.message || e); } }
+          if (w.__pjStart && w.__pjEval) { try { try { w.home = function () { var x = $('mkX'); if (x) x.click(); }; } catch (_e) {}   /* PJ_NOHOME_V1（12/11）中の 手作りアプリの「ホーム」へ 行けない（ルーレットの ドラフトなどで 遊べていた）→ 先生PJに もどる。名鑑は __pjStart が 名鑑一覧に しなおす */
+            onReady(w, info); var l = $('mkL'); if (l) l.remove(); blankCheck(w, title); } catch (e) { try { console.error('pj game', e); } catch (_e) {} fail('ready', e && e.message || e); } }
           else if (n < 200) setTimeout(function () { go(n + 1); }, 150);
           else fail('slow', 'no __pjStart');
         };
