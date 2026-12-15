@@ -19711,7 +19711,7 @@ app.get('/api/teacher/student-screen-preview', async (c) => {
 
   // --- おしらせ（全体向け + 自分のクラス向け） ---
   const anns = await _tspAll(c,
-    'SELECT a.id, a.title, a.body, a.created_at AS createdAt, a.class_id AS annClassId, ar.read_at AS readAt FROM announcements a LEFT JOIN announcement_reads ar ON ar.announcement_id = a.id AND ar.user_id = ? WHERE a.class_id IS NULL OR a.class_id = ? OR a.class_id = (CASE WHEN COALESCE(?, '') <> '' THEN '__inclass__' ELSE '__noclass__' END) ORDER BY a.created_at DESC LIMIT 10',
+    'SELECT a.id, a.title, a.body, a.created_at AS createdAt, a.class_id AS annClassId, ar.read_at AS readAt FROM announcements a LEFT JOIN announcement_reads ar ON ar.announcement_id = a.id AND ar.user_id = ? WHERE a.class_id IS NULL OR a.class_id = ? OR a.class_id = (CASE WHEN COALESCE(?, \'\') <> \'\' THEN \'__inclass__\' ELSE \'__noclass__\' END) ORDER BY a.created_at DESC LIMIT 10',
     [studentId, classId, classId])   // ANN_AUDIENCE_V1
 
   // --- 連絡帳 ---
