@@ -20804,12 +20804,21 @@ if (enemyMon.id === SANTA_ID) {
                 if (!player.pokedex.includes(SANTA_ID)) {
                     player.pokedex.push(SANTA_ID);
                 }
+                let __santaFirst = false;
                 if (!player.monsters[SANTA_ID]) {
+                    __santaFirst = true;
                     player.monsters[SANTA_ID] = { level: 1, exp: 0, nextExp: calculateNextExp(1) };
                     try { createBoxEntry(SANTA_ID, 1, 'event'); } catch(e) {}
                     try{ logAcquire('イベント', SANTA_ID, {isNew:true, note:'Lv.1'}); }catch(e){}
                 }
                 alert("🎅サンタ様が仲間になった！");
+                // 🎅 SANTA_GIFT_V1（12/15）バトルで はじめて 仲間に なったら 先生PJの スーパーレアスカウト券 5まい（サーバでも 1人1回・交換では もらえない）
+                if (__santaFirst && !(window.__VIEWAS_ON__)) {
+                    try {
+                        fetch('/api/pj/santa-gift', { method: 'POST', credentials: 'include', headers: { 'content-type': 'application/json' }, body: '{}' })
+                          .then(function (r) { return r.json(); }).then(function (j) { if (j && j.ok && j.n) alert("🎁 サンタ様から プレゼント！\n先生PJの スーパーレアスカウト券 5まい！\n（ごほうびの ところで 受け取ってね）"); }).catch(function () {});
+                    } catch(e) {}
+                }
                 try { endSantaBattleCleanup(); } catch(e) {}
                 try { saveData(); } catch(e) {}
 

@@ -429,6 +429,23 @@ export function installPj(app: any, d: Deps) {
   }
 
   // 🎁 PJ_REWARD_PICK_V1 ごほうびの 一覧（アプリの ふつうの 画面からも よぶ。先生PJを ひらいていない子にも 出す）
+  // 🎅 SANTA_GIFT_V1（2026-12-15 先生の指示）サンタ様を バトルで 仲間にしたら（はじめての 1回だけ）スーパーレアスカウト券 5まい。
+  //   よぶのは サンタ戦に 勝って はじめて 仲間に なった ときだけ（交換では よばない）。サーバでも 1人1回（st.santaG）
+  app.post('/api/pj/santa-gift', async (c: any) => {
+    await ensure(c.env)
+    const w: any = await who(c, d)
+    if (w.error || w.test || w.teacher) return c.json({ ok: false, error: 'skip' })
+    for (let t = 0; t < 3; t++) {
+      const L = await load(c.env, w.sid)
+      if (L.st.santaG) return c.json({ ok: true, already: true })
+      L.st.santaG = jstToday()
+      const add: any[] = []
+      for (let i = 1; i <= 5; i++) add.push({ id: 'santa' + i, t: 'super', why: 'special', note: 'サンタ様を 仲間にした おいわい' })
+      L.st.pg = (L.st.pg || []).filter((x: any) => !(x && /^santa[1-5]$/.test(String(x.id)))).concat(add).slice(-25)
+      if (await save(c.env, w.sid, L.st, L.ver)) return c.json({ ok: true, n: 5 })
+    }
+    return c.json({ ok: false, error: 'busy' })
+  })
   app.get('/api/pj/rewards', async (c: any) => {
     await ensure(c.env)
     const w: any = await who(c, d)
