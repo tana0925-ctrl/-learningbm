@@ -13134,14 +13134,15 @@ function isFurisodeSeason(d = new Date()) {
 function isSantaSeason(d = new Date()) {
             const m = d.getMonth(); // 0=Jan ... 11=Dec
             const day = d.getDate();
-            return (m === 11 && day >= 24) || (m === 0 && day <= 10);
+            return (m === 11 && day >= 15) || (m === 0 && day <= 10);   // SANTA_LONG_V1（2026-12-15 先生の指示）12/24〜 → 12/15〜 に のばす
         }
+        function isXmasGiftSeason(d = new Date()) { const m = d.getMonth(), day = d.getDate(); return (m === 11 && day >= 24) || (m === 0 && day <= 10); }   // 3000コインの プレゼントは 今までどおり 12/24〜
 
         // 🎄 クリスマス初回ボーナス（このバージョンで1回だけ）
         const XMAS_GIFT_KEY = 'LBM_xmasGift_v105';
         function maybeGiveChristmasGift() {
             try {
-                if (!isSantaSeason(new Date())) return;
+                if (!isXmasGiftSeason(new Date())) return;
                 if (localStorage.getItem(XMAS_GIFT_KEY) === '1') return;
 
                 localStorage.setItem(XMAS_GIFT_KEY, '1');
