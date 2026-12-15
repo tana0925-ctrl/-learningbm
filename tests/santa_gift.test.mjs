@@ -16,9 +16,9 @@ db._run("INSERT INTO classes (id, teacher_id, name) VALUES ('c1','t1','6-2')")
 db._run("INSERT INTO class_members (class_id, user_id) VALUES ('c1','s1')")
 const app = (await import(BUNDLE)).default
 const env = { DB: db, SESSION_SECRET: SECRET, AI: null, ASSETS: { fetch: async () => new Response('nf', { status: 404 }) } }
-async function call(method, path, uid, role = 'student') {
+async function call(method, path, uid, role = 'student', body = {}) {
   const headers = { cookie: 'session=' + await sign({ id: uid, role, loginId: uid, isActive: true, iat: Math.floor(Date.now() / 1000) }), 'content-type': 'application/json' }
-  const r = await app.fetch(new Request('http://x' + path, { method, headers, body: method === 'POST' ? '{}' : undefined }), env, { waitUntil() {}, passThroughOnException() {} })
+  const r = await app.fetch(new Request('http://x' + path, { method, headers, body: method === 'POST' ? JSON.stringify(body) : undefined }), env, { waitUntil() {}, passThroughOnException() {} })
   let j = null; try { j = await r.json() } catch (e) {}
   return { status: r.status, j }
 }
@@ -30,9 +30,18 @@ db._run("INSERT INTO classes (id, teacher_id, name) VALUES ('c2','t1','6-1')"); 
 db._run("INSERT INTO progress (user_id, state_json) VALUES ('s3', ?)", JSON.stringify({ coins: 0 }))
 let r = await call('POST', '/api/pj/santa-gift', 's3'); ok(r.j && r.j.ok && r.j.coins === 5000, '先生PJが つかえない クラスの子 → 券では なく 5000コイン')
 db._run("INSERT INTO pj_class (class_id, enabled) VALUES ('c1', 1)")
-r = await call('POST', '/api/pj/santa-gift', 's1'); ok(r.j && r.j.ok && r.j.n === 5, '1回目：5まい（' + JSON.stringify(r.j) + '）')
+r = await call('POST', '/api/pj/santa-gift', 's1'); ok(r.j && r.j.ok && r.j.choose, '先生PJの 子は まず「えらんでね」（' + JSON.stringify(r.j) + '）')
+ok(gifts('s1').length === 0, 'えらぶ 前は まだ 何も わたさない')
+r = await call('POST', '/api/pj/santa-gift', 's1', 'student', { pick: 'tk' }); ok(r.j && r.j.ok && r.j.n === 5, '券を えらぶ → 5まい（' + JSON.stringify(r.j) + '）')
 let g = gifts('s1'); ok(g.filter((x) => x.t === 'super' && /^santa/.test(x.id)).length === 5, 'ごほうびに スーパーレアスカウト券が 5まい ある')
 r = await call('POST', '/api/pj/santa-gift', 's1'); ok(r.j && r.j.already, '2回目：もう もらっている')
+r = await call('POST', '/api/pj/santa-gift', 's1', 'student', { pick: 'coin' }); ok(r.j && r.j.already, '券の あとに コインを えらびなおしても 出ない')
+// 先生PJの 子が コインを えらぶ
+db._run("INSERT INTO users (id, role, login_id, name, grade, class_name) VALUES ('s4','student','s4','D',6,'')"); db._run("INSERT INTO class_members (class_id, user_id) VALUES ('c1','s4')")
+db._run("INSERT INTO progress (user_id, state_json) VALUES ('s4', ?)", JSON.stringify({ coins: 10 }))
+r = await call('POST', '/api/pj/santa-gift', 's4', 'student', { pick: 'coin' }); const p4 = JSON.parse(db._get("SELECT state_json FROM progress WHERE user_id='s4'").state_json)
+ok(r.j && r.j.coins === 5000 && p4.coins === 5010 && gifts('s4').length === 0, '先生PJの 子が コインを えらぶ → 5000コイン・券は なし')
+r = await call('POST', '/api/pj/santa-gift', 's4', 'student', { pick: 'tk' }); ok(r.j && r.j.already && gifts('s4').length === 0, 'コインの あとに 券を えらびなおしても 出ない')
 // 受けとったあと（ごほうびから 消えたあと）でも 2回目は 出ない
 const st = JSON.parse(db._get('SELECT st FROM pj_user WHERE user_id=?', 's1').st); st.pg = []; db._run('UPDATE pj_user SET st=? WHERE user_id=?', JSON.stringify(st), 's1')
 r = await call('POST', '/api/pj/santa-gift', 's1'); ok(r.j && r.j.already && gifts('s1').length === 0, '受けとった あとに もう一度 よんでも ふえない')

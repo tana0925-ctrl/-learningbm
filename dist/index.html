@@ -20814,16 +20814,26 @@ if (enemyMon.id === SANTA_ID) {
                 alert("🎅サンタ様が仲間になった！");
                 // 🎅 SANTA_GIFT_V1（12/15）バトルで はじめて 仲間に なったら 先生PJの スーパーレアスカウト券 5まい（サーバでも 1人1回・交換では もらえない）
                 if (__santaFirst && !(window.__VIEWAS_ON__)) {
-                    try {
-                        fetch('/api/pj/santa-gift', { method: 'POST', credentials: 'include', headers: { 'content-type': 'application/json' }, body: '{}' })
-                          .then(function (r) { return r.json(); }).then(function (j) {
-                            if (j && j.ok && j.n) alert("🎁 サンタ様から プレゼント！\n先生PJの スーパーレアスカウト券 5まい！\n（ごほうびの ところで 受け取ってね）");
-                            else if (j && j.ok && j.coins) {   // SANTA_GIFT_V2 先生PJを やっていない 子は 5000コイン（サーバが 足す・_pjGiftCoins 方式）
-                                try { player.coins = (Number(player.coins) || 0) + Number(j.coins); if (typeof j.pjGiftCoins === 'number') player._pjGiftCoins = j.pjGiftCoins; window.__coinWhy = '🎅 サンタ様'; saveData(); const ce = document.getElementById('coinCount'); if (ce) ce.innerText = player.coins || 0; } catch(e) {}
-                                alert("🎁 サンタ様から プレゼント！\n" + j.coins + "コイン！");
+                    // SANTA_GIFT_V3（12/15）先生PJの 子は「券 5まい」か「5000コイン」を えらぶ。先生PJを やっていない 子は 5000コイン
+                    const __sgPost = (o) => fetch('/api/pj/santa-gift', { method: 'POST', credentials: 'include', headers: { 'content-type': 'application/json' }, body: JSON.stringify(o || {}) }).then((r) => r.json());
+                    const __sgDone = (j) => {
+                        if (j && j.ok && j.n) alert("🎁 サンタ様から プレゼント！\n先生PJの スーパーレアスカウト券 5まい！\n（ごほうびの ところで 受け取ってね）");
+                        else if (j && j.ok && j.coins) {
+                            try { player.coins = (Number(player.coins) || 0) + Number(j.coins); if (typeof j.pjGiftCoins === 'number') player._pjGiftCoins = j.pjGiftCoins; window.__coinWhy = '🎅 サンタ様'; saveData(); const ce = document.getElementById('coinCount'); if (ce) ce.innerText = player.coins || 0; } catch(e) {}
+                            alert("🎁 サンタ様から プレゼント！\n" + j.coins + "コイン！");
+                        }
+                    };
+                    (async () => {
+                        try {
+                            let j = await __sgPost({});
+                            if (j && j.ok && j.choose) {
+                                let tk = true;
+                                try { tk = await HanshinManSystem.promptYesNo("🎅「プレゼントを えらぶが よい」\nどっちに する？", "🎫 先生PJの スーパーレアスカウト券 5まい", "💰 5000コイン"); } catch(e) { tk = confirm("🎅 プレゼントを えらんでね\n［OK］スーパーレアスカウト券 5まい\n［キャンセル］5000コイン"); }
+                                j = await __sgPost({ pick: tk ? 'tk' : 'coin' });
                             }
-                          }).catch(function () {});
-                    } catch(e) {}
+                            __sgDone(j);
+                        } catch(e) {}
+                    })();
                 }
                 try { endSantaBattleCleanup(); } catch(e) {}
                 try { saveData(); } catch(e) {}

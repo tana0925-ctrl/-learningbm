@@ -455,6 +455,28 @@ export function installPj(app: any, d: Deps) {
       return c.json({ ok: false, error: 'busy' })
     }
     if (w.error || w.test || w.teacher) return c.json({ ok: false, error: 'skip' })
+    // SANTA_GIFT_V3（12/15 先生「5000コインか 5まいか えらばせて」）先生PJの 子は えらぶ。pick が ないときは「えらんでね」を かえす
+    let body: any = {}; try { body = await c.req.json() } catch (_e) { body = {} }
+    const pick = body && (body.pick === 'coin' || body.pick === 'tk') ? body.pick : ''
+    if (!pick) { const L0 = await load(c.env, w.sid); return c.json(L0.st.santaG ? { ok: true, already: true } : { ok: true, choose: true }) }
+    if (pick === 'coin') {
+      const uid = String(w.u.id)
+      for (let t = 0; t < 3; t++) {
+        const L = await load(c.env, w.sid)
+        if (L.st.santaG) return c.json({ ok: true, already: true })
+        L.st.santaG = jstToday() + ':coin'
+        if (!(await save(c.env, w.sid, L.st, L.ver))) continue
+        try {
+          await c.env.DB.prepare("UPDATE progress SET state_json = json_set(json_set(state_json, '$.coins', COALESCE(CAST(json_extract(state_json, '$.coins') AS INTEGER), 0) + ?), '$._pjGiftCoins', COALESCE(CAST(json_extract(state_json, '$._pjGiftCoins') AS INTEGER), 0) + ?), updated_at=datetime('now') WHERE user_id=? AND json_valid(state_json)").bind(5000, 5000, uid).run()
+          const r: any = await c.env.DB.prepare("SELECT CAST(json_extract(state_json,'$._pjGiftCoins') AS INTEGER) AS g FROM progress WHERE user_id=?").bind(uid).first()
+          return c.json({ ok: true, coins: 5000, pjGiftCoins: r ? Number(r.g) : null })
+        } catch (_e) {
+          try { const L2 = await load(c.env, w.sid); delete L2.st.santaG; await save(c.env, w.sid, L2.st, L2.ver) } catch (_e2) {}
+          return c.json({ ok: false, error: 'coin' })
+        }
+      }
+      return c.json({ ok: false, error: 'busy' })
+    }
     for (let t = 0; t < 3; t++) {
       const L = await load(c.env, w.sid)
       if (L.st.santaG) return c.json({ ok: true, already: true })
