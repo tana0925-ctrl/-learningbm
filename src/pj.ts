@@ -434,6 +434,26 @@ export function installPj(app: any, d: Deps) {
   app.post('/api/pj/santa-gift', async (c: any) => {
     await ensure(c.env)
     const w: any = await who(c, d)
+    // SANTA_GIFT_V2（12/15 先生）先生PJを やっていない 子（クラスで 先生PJが つかえない・クラスに いない）には 5000コイン（1人1回）
+    const u0: any = c.get('user')
+    if (w.error === 'off' && u0 && u0.role === 'student') {
+      const uid = String(u0.id)
+      for (let t = 0; t < 3; t++) {
+        const L = await load(c.env, uid)
+        if (L.st.santaG) return c.json({ ok: true, already: true })
+        L.st.santaG = jstToday() + ':coin'
+        if (!(await save(c.env, uid, L.st, L.ver))) continue
+        try {
+          await c.env.DB.prepare("UPDATE progress SET state_json = json_set(json_set(state_json, '$.coins', COALESCE(CAST(json_extract(state_json, '$.coins') AS INTEGER), 0) + ?), '$._pjGiftCoins', COALESCE(CAST(json_extract(state_json, '$._pjGiftCoins') AS INTEGER), 0) + ?), updated_at=datetime('now') WHERE user_id=? AND json_valid(state_json)").bind(5000, 5000, uid).run()
+          const r: any = await c.env.DB.prepare("SELECT CAST(json_extract(state_json,'$._pjGiftCoins') AS INTEGER) AS g FROM progress WHERE user_id=?").bind(uid).first()
+          return c.json({ ok: true, coins: 5000, pjGiftCoins: r ? Number(r.g) : null })
+        } catch (_e) {
+          try { const L2 = await load(c.env, uid); delete L2.st.santaG; await save(c.env, uid, L2.st, L2.ver) } catch (_e2) {}
+          return c.json({ ok: false, error: 'coin' })
+        }
+      }
+      return c.json({ ok: false, error: 'busy' })
+    }
     if (w.error || w.test || w.teacher) return c.json({ ok: false, error: 'skip' })
     for (let t = 0; t < 3; t++) {
       const L = await load(c.env, w.sid)

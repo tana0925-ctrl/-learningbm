@@ -22,9 +22,13 @@ async function call(method, path, uid, role = 'student') {
   let j = null; try { j = await r.json() } catch (e) {}
   return { status: r.status, j }
 }
+// 先生PJの クラスの 子が すでに 券を もらっていたら、あとで クラスが OFF に なっても コインは 出ない（1人1回）
 const gifts = (uid) => { const r = db._get('SELECT st FROM pj_user WHERE user_id=?', uid); return r ? (JSON.parse(r.st).pg || []) : [] }
 // 先生PJが OFF の クラス
-let r = await call('POST', '/api/pj/santa-gift', 's1'); ok(r.j && r.j.ok === false, '先生PJが つかえない クラス → 券は 出ない')
+db._run("INSERT INTO users (id, role, login_id, name, grade, class_name) VALUES ('s3','student','s3','C',6,'')")
+db._run("INSERT INTO classes (id, teacher_id, name) VALUES ('c2','t1','6-1')"); db._run("INSERT INTO class_members (class_id, user_id) VALUES ('c2','s3')")
+db._run("INSERT INTO progress (user_id, state_json) VALUES ('s3', ?)", JSON.stringify({ coins: 0 }))
+let r = await call('POST', '/api/pj/santa-gift', 's3'); ok(r.j && r.j.ok && r.j.coins === 5000, '先生PJが つかえない クラスの子 → 券では なく 5000コイン')
 db._run("INSERT INTO pj_class (class_id, enabled) VALUES ('c1', 1)")
 r = await call('POST', '/api/pj/santa-gift', 's1'); ok(r.j && r.j.ok && r.j.n === 5, '1回目：5まい（' + JSON.stringify(r.j) + '）')
 let g = gifts('s1'); ok(g.filter((x) => x.t === 'super' && /^santa/.test(x.id)).length === 5, 'ごほうびに スーパーレアスカウト券が 5まい ある')
@@ -39,6 +43,10 @@ const r2 = await app.fetch(new Request('http://x/api/pj/rewards/claim', { method
 const cj = await r2.json(); const st2 = JSON.parse(db._get('SELECT st FROM pj_user WHERE user_id=?', 's1').st)
 ok(cj && cj.ok && Number((st2.tk || {}).super) >= 1, '受けとると スーパーレアスカウト券が ふえる（' + JSON.stringify(st2.tk) + '）')
 // クラスに いない子・先生
-r = await call('POST', '/api/pj/santa-gift', 's2'); ok(r.j && r.j.ok === false && gifts('s2').length === 0, 'クラスに いない子 → 出ない')
+db._run("INSERT INTO progress (user_id, state_json) VALUES ('s2', ?)", JSON.stringify({ coins: 100 }))
+r = await call('POST', '/api/pj/santa-gift', 's2'); ok(r.j && r.j.ok && r.j.coins === 5000 && gifts('s2').length === 0, '先生PJを やっていない子 → 5000コイン（' + JSON.stringify(r.j) + '）')
+const pr = JSON.parse(db._get("SELECT state_json FROM progress WHERE user_id='s2'").state_json); ok(pr.coins === 5100 && pr._pjGiftCoins === 5000, 'コインが サーバで ふえる（' + pr.coins + '）')
+r = await call('POST', '/api/pj/santa-gift', 's2'); ok(r.j && r.j.already, '2回目は 出ない')
+const pr2 = JSON.parse(db._get("SELECT state_json FROM progress WHERE user_id='s2'").state_json); ok(pr2.coins === 5100, 'コインは ふえない')
 r = await call('POST', '/api/pj/santa-gift', 't1', 'teacher'); ok(r.j && r.j.ok === false, '先生 → 出ない')
 console.log(`\n${pass}/${pass + fail} passed`); process.exit(fail ? 1 : 0)

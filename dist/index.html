@@ -20816,7 +20816,13 @@ if (enemyMon.id === SANTA_ID) {
                 if (__santaFirst && !(window.__VIEWAS_ON__)) {
                     try {
                         fetch('/api/pj/santa-gift', { method: 'POST', credentials: 'include', headers: { 'content-type': 'application/json' }, body: '{}' })
-                          .then(function (r) { return r.json(); }).then(function (j) { if (j && j.ok && j.n) alert("🎁 サンタ様から プレゼント！\n先生PJの スーパーレアスカウト券 5まい！\n（ごほうびの ところで 受け取ってね）"); }).catch(function () {});
+                          .then(function (r) { return r.json(); }).then(function (j) {
+                            if (j && j.ok && j.n) alert("🎁 サンタ様から プレゼント！\n先生PJの スーパーレアスカウト券 5まい！\n（ごほうびの ところで 受け取ってね）");
+                            else if (j && j.ok && j.coins) {   // SANTA_GIFT_V2 先生PJを やっていない 子は 5000コイン（サーバが 足す・_pjGiftCoins 方式）
+                                try { player.coins = (Number(player.coins) || 0) + Number(j.coins); if (typeof j.pjGiftCoins === 'number') player._pjGiftCoins = j.pjGiftCoins; window.__coinWhy = '🎅 サンタ様'; saveData(); const ce = document.getElementById('coinCount'); if (ce) ce.innerText = player.coins || 0; } catch(e) {}
+                                alert("🎁 サンタ様から プレゼント！\n" + j.coins + "コイン！");
+                            }
+                          }).catch(function () {});
                     } catch(e) {}
                 }
                 try { endSantaBattleCleanup(); } catch(e) {}
