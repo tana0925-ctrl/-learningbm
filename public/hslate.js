@@ -3,7 +3,7 @@
  *    家で やった ことを 学校で シートに 書いて 出す 子も いるので、タイマーが なくても 出せる（V1 から ゆるめた）。
  *  ・その日の 分は 今までどおり 学校の 時間には 出せない（HSHONEST_V1 は そのまま）。
  *  ・おくれて 出した 分の ごほうびは 半分（連続ボーナスは なし）。先生の 画面では via=late。
- *  ・タイマーの 記録が ない ときの「やった 時間」は 60分まで。
+ *  ・タイマーの 記録が ない ときの「やった 時間」は 180分まで（12/15 先生の指示で 60→180）。
  */
 (function () {
   'use strict';
@@ -28,11 +28,14 @@
     out.sort().reverse();
     return out;
   }
+  var NOTIMER_MAX = 180;   // HSLATE_V3（2026-12-15 先生「60分までしか できなかった」）タイマーなしの「やった 時間」は 180分まで
   function capMin(s) {
-    if (!s || !s.started) return 60;
+    if (!s || !s.started) return NOTIMER_MAX;
     var ms = Number(s.elapsedMs || 0) || 0;
     if (!s.paused && s.startTs) ms += Math.max(0, Math.min(Date.now(), dayEnd(s.dayKey)) - Number(s.startTs));
-    return Math.max(1, Math.min(300, Math.floor(ms / 60000)));
+    var m = Math.floor(ms / 60000);
+    if (m < 5) return NOTIMER_MAX;   // HSLATE_V3 タイマーが ほとんど 回っていない ときも タイマーなしと 同じ
+    return Math.max(1, Math.min(300, m));
   }
   function slot(id, place) {   // 家庭学習の 2つの 画面（週間ビュー・提出シート）に 出す
     var scr = document.getElementById(id); if (!scr) return null;
@@ -70,7 +73,7 @@
       + '<div style="' + L + '">✏️ やったこと</div><textarea id="hlTodo" rows="2" style="' + F + '">' + esc(s.todo) + '</textarea>'
       + '<div style="' + L + '">💡 えらんだ 理由</div><textarea id="hlWhy" rows="2" style="' + F + '">' + esc(s.why) + '</textarea>'
       + '<div style="' + L + '">🎯 めあて</div><textarea id="hlAim" rows="2" style="' + F + '">' + esc(s.aim) + '</textarea>'
-      + '<div style="' + L + '">⏱ やった 時間（分）' + (s.started ? '　タイマー：' + cap + '分' : '　（60分まで）') + '</div><input id="hlMin" type="number" inputmode="numeric" min="1" max="' + cap + '" value="' + (toNum(s.minutesManual) || '') + '" style="' + F + '">'
+      + '<div style="' + L + '">⏱ やった 時間（分）' + (cap !== NOTIMER_MAX ? '　タイマー：' + cap + '分' : '　（' + NOTIMER_MAX + '分まで）') + '</div><input id="hlMin" type="number" inputmode="numeric" min="1" max="' + cap + '" value="' + (toNum(s.minutesManual) || '') + '" style="' + F + '">'
       + '<div style="' + L + '">🌤 できぐあい</div><select id="hlW" style="' + F + '"><option value="sun">☀️ よくできた</option><option value="cloud">⛅ まあまあ</option><option value="rain">☔ むずかしかった</option></select>'
       + '<div style="' + L + '">📝 ふりかえり（そう 思った わけ）</div><textarea id="hlRef" rows="2" style="' + F + '">' + esc(s.weatherReason) + '</textarea>'
       + '<div id="hlMsg" style="color:#dc2626;font-weight:900;font-size:13px;min-height:1em;margin-bottom:6px"></div>'
