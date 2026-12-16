@@ -115,7 +115,7 @@
     var ref = refOf(kind);
     if (cur[kind].ref === ref && cur[kind].loaded) { setChecks(kind, (pending[kind] && pending[kind].ref === ref) ? pending[kind].mode : cur[kind].mode); return; }
     jget('/api/student/minna/consent?kind=' + kind + '&ref=' + encodeURIComponent(ref)).then(function (d) {
-      if (!d || !d.ok) return;
+      if (!d || !d.ok) { cur[kind] = { ref: ref, mode: '', loaded: true }; return; }   // MF_NOLOOP_V1（12/16）先生など 子ども以外は 403 → 2.5秒ごとに 聞きなおさない
       cur[kind] = { ref: ref, mode: d.mode || '', loaded: true };
       setChecks(kind, (pending[kind] && pending[kind].ref === ref) ? pending[kind].mode : cur[kind].mode);
     });
