@@ -14840,7 +14840,10 @@ function grantOcha(){
                     }
                 } catch (e) {}
 
-                alert("元気いっぱいです！\nどんどん冒険しよう！");
+                // SANTA_HINT_V1（2026-12-16 先生の指示）サンタ様の 期間（12/15〜1/10）だけ、ぼかした うわさを そえる
+                let __santaHint = '';
+                try { const d = new Date(), m = d.getMonth(), day = d.getDate(); if ((m === 11 && day >= 15) || (m === 0 && day <= 10)) __santaHint = "\n\n🎅 うわさ…\nサンタ様は、がんばって 学んでいる人の 前に あらわれるらしい…"; } catch (e) {}
+                alert("元気いっぱいです！\nどんどん冒険しよう！" + __santaHint);
             }
         };
 
