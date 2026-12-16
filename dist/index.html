@@ -14848,7 +14848,7 @@ function grantOcha(){
                 (async () => {
                     let taken = false;
                     try { const j = await Promise.race([fetch('/api/pj/santa-first', { credentials: 'include' }).then((r) => r.json()), new Promise((res) => setTimeout(() => res(null), 1500))]); taken = !!(j && j.taken); } catch (e) {}
-                    const pool = ["サンタ様は、がんばって 学んでいる人の 前に あらわれるらしい…"];
+                    const pool = ["サンタ様は、がんばって 学んでいる人の 前に あらわれるらしい…", "サンタ様は、サンタを 信じる 者の 前にしか あらわれないらしい…"];
                     if (!taken) pool.push("いちばん はじめに サンタ様を 見つけた人には、とくべつな ボーナスが あるらしい…");
                     const h = Math.random() < 0.10 ? "サンタ様は、阪神マンが るすの ときに、こっそり 代わりを して いるらしい…" : pool[Math.floor(Math.random() * pool.length)];
                     alert("元気いっぱいです！\nどんどん冒険しよう！\n\n🎅 うわさ…\n" + h);
