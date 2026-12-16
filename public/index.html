@@ -21188,7 +21188,16 @@ let rewardMsg = "";
 
             finalExp = _applyFriendRepeatPenalty(finalExp);
 
+            // 🍞 WILD_SHOP_V1（2026-12-16 先生の指示）野生バトルを おえた ときも、まれに パン屋（1％）・スイーツショップ（0.1％）
+            const __wildDone = (battle.mode === 'pve' && (battle.winStreak || 0) >= 1 && !battle.forcedEncounter);
             finishBattleCommon(finalExp);
+            if (__wildDone) {
+                try {
+                    const r = Math.random();
+                    if (r < 0.001) { window.__shopFromWild = true; triggerSweetsShopEvent(); }
+                    else if (r < 0.011) { window.__shopFromWild = true; triggerBakerEvent(); }
+                } catch (e) {}
+            }
         }
 
         function finishBattleCommon(finalExp) {
@@ -30596,8 +30605,8 @@ const badge = inParty ? '<div class="party-badge">PT</div>' : '';
             if (id===1505) return 'クラスの花火が打ち上がったあと、夏フェス画面を見ると仲間になる（夏限定）';
             if (id===1506) return '夏フェスのくじ引きで大当たりを引くと仲間になる（夏限定）';
             if (id===1507) return '夏フェス期間中に合計300問正解すると仲間になる（夏限定）';
-            if (id===300) return '野生バトルに勝ったあと、まれに出る「謎のパン屋さん」から手に入る';
-            if (id===323) return '野生バトルに勝ったあと、まれに出る「あやしいスイーツショップ」で手に入る';
+            if (id===300) return '友達バトルや 野生バトルに勝ったあと、まれに出る「謎のパン屋さん」から手に入る';
+            if (id===323) return '友達バトルや 野生バトルに勝ったあと、ごくまれに出る「あやしいスイーツショップ」で手に入る';
             /* MON_OBT_V2 防衛戦・世界編（どちらもサーバが配るので、ここで文を作る） */
             if (id>=1601 && id<=1614) {
               var _dfm = String(m.desc||'').match(/防衛戦\s*ステージ\s*(\d+)/);
@@ -31468,7 +31477,9 @@ function closeDetail() {
             const btns = document.getElementById('bakerButtons');
             const closeBtn = document.getElementById('bakerCloseBtn');
 
+            if (window.__shopFromWild) { window.__shopFromWild = false; msg.innerHTML = "バトル おつかれさま…。ちょっと よっていかないかい？<br>このパンを買わないかい？<br>ここでしか手に入らないよ。<br>(3000コイン)"; } else {
             msg.innerHTML = "せっかく勝ったのに、誰も仲間にならなかったなんてかわいそうに…。<br>そうだ。このパンを買わないかい？<br>ここでしか手に入らないよ。<br>(3000コイン)";
+            }
 
             btns.style.display = 'flex';
             closeBtn.style.display = 'none';
@@ -31535,6 +31546,7 @@ function closeDetail() {
             const btns = document.getElementById('sweetsShopButtons');
             const closeBtn = document.getElementById('sweetsShopCloseBtn');
 
+            window.__shopFromWild = false;
             msg.innerHTML = "……へへへ。<br>あやしいスイーツショップだよ。<br>ジムバトル形式で勝てたら、ここでしか手に入らない『スイーツキャラ』をあげよう。<br>戦う？";
             btns.style.display = 'flex';
             closeBtn.style.display = 'none';
