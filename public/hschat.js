@@ -557,12 +557,33 @@
   }
 
   // ───────── 進め方 ─────────
+  // ↩ HSUNDO_V1（2026-12-16 フィードバック「まちがえて 別の ところを タッチ」）ひとつ 前に もどせる。
+  //   タイマーを 始める 前（todo〜ready）どうし、とめた あとの ふりかえり（weather〜photo）どうし の 中だけ。タイマーや 提出を またいでは もどせない
+  var UNDO_PRE = { todo: 1, why: 1, min: 1, ready: 1 }, UNDO_POST = { weather: 1, reason: 1, deep: 1, next: 1, wplan: 1, wplan2: 1, wref: 1, wref2: 1, minna: 1, sign: 1, photo: 1 };
+  function undoGroup(st) { return UNDO_PRE[st] ? 'pre' : (UNDO_POST[st] ? 'post' : ''); }
   function act(fnc) {
     var s = getSess(); var c = chat(s);
     if (!s || !c) { boot(); draw(); return; }
+    var g0 = undoGroup(c.step), snap = '';
+    if (g0) { try { var u0 = c._undo; c._undo = undefined; snap = JSON.stringify(s); c._undo = u0; } catch (e) { snap = ''; } }
     try { fnc(s, c); } catch (e) { try { console.warn('[hschat]', e); } catch (_) {} }
+    var g1 = undoGroup(c.step);
+    if (!g1 || g1 !== g0) c._undo = [];
+    else if (snap) { c._undo = (c._undo || []).concat([snap]).slice(-8); }
     s._chat = c; saveSess(s); draw();
   }
+  function canUndo(c) { return !!(c && c._undo && c._undo.length && undoGroup(c.step)); }
+  window.__hcUndo = function () {
+    var s = getSess(); var c = chat(s);
+    if (!canUndo(c)) return;
+    var rest = c._undo.slice(0, -1), last = c._undo[c._undo.length - 1], r = null;
+    try { r = JSON.parse(last); } catch (e) { r = null; }
+    if (!r || !r._chat || undoGroup(r._chat.step) !== undoGroup(c.step)) { c._undo = []; s._chat = c; saveSess(s); draw(); return; }
+    r._chat._undo = rest;
+    saveSess(r);
+    try { var f = document.getElementById('hsChatFoot'); if (f) { f._w = ''; f.innerHTML = ''; } } catch (e) {}
+    draw();
+  };
   function pickTodo(o) {
     if (o.other) { act(function (s, c) { say(c, 'm', o.label); say(c, 'b', SAY.todoOther); c.waiting = 'todo'; }); return; }
     act(function (s, c) { say(c, 'm', o.label); c.todoText = o.text || stripIcon(o.label); s.todo = c.todoText; c.step = 'why'; say(c, 'b', react('todo', o.k)); askMore(c, 'todo', o.k); });   // HSWRITE_V1
@@ -1038,7 +1059,8 @@
     }
     else { s = getSess(); c = chat(s); }
     if (!c) { boot(); s = getSess(); c = chat(s); if (!c) { logEl.innerHTML = bubble({ w: 'b', t: SAY.already }); foot.innerHTML = ''; return; } }
-    var html = lateHtml() + c.log.map(bubble).join('');
+    var html = lateHtml() + c.log.map(bubble).join('')
+      + (canUndo(c) ? '<div class="hc-row me" style="justify-content:flex-end"><button type="button" class="hc-btn sub" style="font-size:12px;padding:4px 10px;min-height:0;width:auto" onclick="window.__hcUndo&&window.__hcUndo()">↩ まちがえた！ ひとつ もどる</button></div>' : '');   // HSUNDO_V1
     if (logEl._n !== c.log.length || logEl._h !== html.length) { logEl.innerHTML = html; logEl._n = c.log.length; logEl._h = html.length; logEl.scrollTop = logEl.scrollHeight; }
     var step = c.step;
     if (c.waiting) {

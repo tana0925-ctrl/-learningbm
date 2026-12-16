@@ -566,6 +566,27 @@ await t('20 WEEKCHAT 月曜は さいしょに 週の計画（先生メニュー
   eq(e.sess()._chat.step, 'sign', 'サインへ')
   ok(/今週がんばったこと：毎日 つづけられた/.test(e.sess().weeklyReflection) && /来週がんばりたいこと：テスト勉強を はやめに/.test(e.sess().weeklyReflection), e.sess().weeklyReflection)
 })
+await t('HSUNDO_V1 まちがえて おしたら「ひとつ もどる」（タイマーや 提出は またがない）', async () => {
+  const d = await device()
+  d.w.HSCHAT.open(); await sleep(50)
+  ok(!d.w.document.querySelector('[onclick*="__hcUndo"]'), 'さいしょは もどる ボタンなし')
+  await d.click('学校の宿題')
+  ok(d.w.document.querySelector('[onclick*="__hcUndo"]'), 'えらんだら もどる ボタン')
+  const n1 = d.log().length
+  d.w.__hcUndo(); await sleep(20)
+  eq(d.sess()._chat.step, 'todo', 'todo に もどる'); ok(d.log().length < n1, 'えらんだ ことばが 消える')
+  await d.click('アプリの修行'); await d.click('楽しいから')
+  eq(d.sess()._chat.step, 'min', 'min'); d.w.__hcUndo(); await sleep(20); eq(d.sess()._chat.step, 'why', 'why に もどる')
+  await d.click('楽しいから'); await d.click('20分'); await d.click('スタート')
+  ok(!d.w.document.querySelector('[onclick*="__hcUndo"]'), 'スタートした あとは もどれない')
+  const st = d.sess().started; d.w.__hcUndo(); await sleep(20); eq(d.sess().started, st, 'タイマーは そのまま'); eq(d.sess()._chat.step, 'run', 'run の まま')
+  d.pass(20); d.tick(); await sleep(20); await d.click('おわる')
+  await d.click('はれ'); const s1 = d.sess()._chat.step
+  ok(d.w.document.querySelector('[onclick*="__hcUndo"]'), 'ふりかえりでも もどれる')
+  d.w.__hcUndo(); await sleep(20); eq(d.sess()._chat.step, 'weather', '天気に もどる'); ok(d.sess().paused, 'タイマーは とまった まま')
+  ok(s1 !== 'weather', 'すすんでいた')
+})
+
 const pass = results.filter((r) => r.ok).length
 console.log('\n=== hschat ===')
 for (const r of results) console.log((r.ok ? 'PASS' : 'FAIL') + ' | ' + r.name + (r.note ? ' | ' + r.note : ''))
