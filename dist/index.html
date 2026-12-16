@@ -33469,6 +33469,8 @@ setHanshinButton: function(modeOrBool) {
                 this.santaActive = false;
                 this.setHanshinButton(false);
 
+                // 📢 SANTA_ANNOUNCE_V2 サンタ様に 出会った（クラスに 1回だけ おしらせ。先生の 見るだけ モードでは よばない）
+                try { if (!window.__VIEWAS_ON__) fetch('/api/pj/santa-met', { method: 'POST', credentials: 'include', headers: { 'content-type': 'application/json' }, body: '{}' }).catch(function () {}); } catch(e) {}
                 const a1 = await this.promptYesNo("🎅「あなたはサンタを信じますか？」", "はい", "いいえ");
                 if (!a1) { await this.saySanta("🎅「ふぉふぉふぉふぉ…」"); return; }
 

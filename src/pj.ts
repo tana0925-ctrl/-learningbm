@@ -435,23 +435,26 @@ export function installPj(app: any, d: Deps) {
   async function santaFirst(env: any, uid: string) {
     try { const r: any = await env.DB.prepare("INSERT OR IGNORE INTO pj_meta (k, v) VALUES ('santaFirst2026', ?)").bind(uid).run(); return !!(r && r.meta && r.meta.changes) } catch (_e) { return false }
   }
-  // 📢 SANTA_ANNOUNCE_V1（12/16 先生「クラスに いたら お知らせ」）サンタ様を 仲間にした 子が 出たら、その子の クラスに おしらせ（名前は 出さない）
-  async function santaAnnounce(env: any, uid: string, first: boolean) {
+  // 📢 SANTA_ANNOUNCE_V2（12/16 先生「数えなくていい。出会った・仲間にした の 2つ」）クラスごとに それぞれ 1回だけ（名前は 出さない）
+  async function santaAnnounce(env: any, uid: string, kind: 'met' | 'join') {
     try {
       const cm: any = await env.DB.prepare('SELECT cm.class_id AS cid, c.teacher_id AS tid FROM class_members cm JOIN classes c ON c.id = cm.class_id WHERE cm.user_id = ? LIMIT 1').bind(uid).first()
-      if (!cm || !cm.cid) return
-      const k = 'santaCnt2026:' + cm.cid
-      await env.DB.prepare("INSERT OR IGNORE INTO pj_meta (k, v) VALUES (?, '0')").bind(k).run()
-      await env.DB.prepare("UPDATE pj_meta SET v = CAST(CAST(v AS INTEGER) + 1 AS TEXT) WHERE k = ?").bind(k).run()
-      const r: any = await env.DB.prepare('SELECT v FROM pj_meta WHERE k = ?').bind(k).first()
-      const n = r ? Number(r.v) || 1 : 1
-      const title = n === 1 ? '🎅 このクラスで サンタ様を 仲間にした 人が あらわれた！' : '🎅 このクラスで ' + n + '人目の サンタ様の 仲間が！'
-      const body = (n === 1 ? 'このクラスで はじめて、サンタ様を 仲間にした 人が あらわれたよ！' : 'このクラスで ' + n + '人目！ また サンタ様を 仲間にした 人が あらわれたよ！')
-        + (first ? '\n\n🥇 しかも、ぜんたいで いちばん はじめに 見つけた 人だよ！' : '')
+      if (!cm || !cm.cid) return false
+      const r: any = await env.DB.prepare("INSERT OR IGNORE INTO pj_meta (k, v) VALUES (?, ?)").bind('santa' + (kind === 'met' ? 'Met' : 'Join') + '2026:' + cm.cid, uid).run()
+      if (!(r && r.meta && r.meta.changes)) return false   // この クラスでは もう 出した
+      const title = kind === 'met' ? '🎅 このクラスで サンタ様に 出会った 人が あらわれた！' : '🎅 このクラスで サンタ様を 仲間にした 人が あらわれた！'
+      const body = (kind === 'met' ? 'このクラスで、サンタ様に 出会った 人が いるらしい…！' : 'このクラスで、サンタ様を 仲間にした 人が あらわれたよ！')
         + '\n\nだれかは … ないしょ🤫\nきみも さがしてみてね！（1月10日まで）'
       await env.DB.prepare('INSERT INTO announcements (id, class_id, teacher_id, title, body) VALUES (?,?,?,?,?)').bind(crypto.randomUUID(), String(cm.cid), String(cm.tid), title, body).run()
-    } catch (_e) {}
+      return true
+    } catch (_e) { return false }
   }
+  app.post('/api/pj/santa-met', async (c: any) => {
+    const u: any = c.get('user')
+    if (!u || u.role !== 'student') return c.json({ ok: false })
+    try { await ensure(c.env) } catch (_e) {}
+    return c.json({ ok: true, posted: await santaAnnounce(c.env, String(u.id), 'met') })
+  })
   async function addCoins(env: any, uid: string, amt: number) {
     await env.DB.prepare("UPDATE progress SET state_json = json_set(json_set(state_json, '$.coins', COALESCE(CAST(json_extract(state_json, '$.coins') AS INTEGER), 0) + ?), '$._pjGiftCoins', COALESCE(CAST(json_extract(state_json, '$._pjGiftCoins') AS INTEGER), 0) + ?), updated_at=datetime('now') WHERE user_id=? AND json_valid(state_json)").bind(amt, amt, uid).run()
     const r: any = await env.DB.prepare("SELECT CAST(json_extract(state_json,'$._pjGiftCoins') AS INTEGER) AS g FROM progress WHERE user_id=?").bind(uid).first()
@@ -476,7 +479,7 @@ export function installPj(app: any, d: Deps) {
         try {
           const first = await santaFirst(c.env, uid), amt = 5000 + (first ? 3000 : 0)
           const g = await addCoins(c.env, uid, amt)
-          await santaAnnounce(c.env, uid, first)
+          await santaAnnounce(c.env, uid, 'join')
           return c.json({ ok: true, coins: amt, first, pjGiftCoins: g })
         } catch (_e) {
           try { const L2 = await load(c.env, uid); delete L2.st.santaG; await save(c.env, uid, L2.st, L2.ver) } catch (_e2) {}
@@ -500,7 +503,7 @@ export function installPj(app: any, d: Deps) {
         try {
           const first = await santaFirst(c.env, uid), amt = 5000 + (first ? 3000 : 0)
           const g = await addCoins(c.env, uid, amt)
-          await santaAnnounce(c.env, uid, first)
+          await santaAnnounce(c.env, uid, 'join')
           return c.json({ ok: true, coins: amt, first, pjGiftCoins: g })
         } catch (_e) {
           try { const L2 = await load(c.env, w.sid); delete L2.st.santaG; await save(c.env, w.sid, L2.st, L2.ver) } catch (_e2) {}
@@ -522,7 +525,7 @@ export function installPj(app: any, d: Deps) {
           first = true; n = 7
           for (let i = 1; i <= 2; i++) await pjPushGift(c.env, w.sid, { id: 'santaF' + i, t: 'super', why: 'special', note: '🥇 いちばん はじめに サンタ様を 見つけた ボーナス' })
         }
-        await santaAnnounce(c.env, String(w.u.id), first)
+        await santaAnnounce(c.env, String(w.u.id), 'join')
         return c.json({ ok: true, n, first })
       }
     }

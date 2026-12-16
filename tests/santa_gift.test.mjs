@@ -66,10 +66,13 @@ r = await call('POST', '/api/pj/santa-gift', 's0', 'student', { pick: 'tk' }); c
 ok(r.j && r.j.n === 7 && r.j.first && g0.filter((x) => x.t === 'super').length === 7 && g0.some((x) => x.id === 'santaF1'), 'いちばん はじめ（券）→ 5＋ボーナス2＝7まい（' + JSON.stringify(r.j) + '）')
 db._run("INSERT INTO users (id, role, login_id, name, grade, class_name) VALUES ('s9','student','s9','Y',6,'')"); db._run("INSERT INTO class_members (class_id, user_id) VALUES ('c1','s9')")
 r = await call('POST', '/api/pj/santa-gift', 's9', 'student', { pick: 'tk' }); ok(r.j && r.j.n === 5 && !r.j.first, '2番目からは ボーナスなし')
-// 📢 クラスへの おしらせ（名前なし）
+// 📢 クラスへの おしらせ（出会った・仲間にした の 2つ。クラスごとに 1回だけ・名前なし）
 const ann = (cid) => db.db.prepare('SELECT title, body FROM announcements WHERE class_id = ? ORDER BY rowid').all(cid)
-const a2 = ann('c2'); ok(a2.length === 1 && /はじめて/.test(a2[0].body) && /いちばん はじめ/.test(a2[0].body), 'クラスc2：1人目（ぜんたい1番）の おしらせ（' + (a2[0] && a2[0].title) + '）')
-const a1 = ann('c1'); ok(a1.length >= 3 && /2人目/.test(a1[1].title), 'クラスc1：2人目・3人目… と かぞえる（' + a1.map((x) => x.title).join(' / ') + '）')
-ok(!a1.concat(a2).some((x) => /\bA\b|\bD\b|s1|s4/.test(x.title + x.body)), 'おしらせに 名前や IDは 出ない')
-ok(db.db.prepare("SELECT count(*) n FROM announcements WHERE class_id IS NULL").get().n === 0, 'クラスに いない子の ときは 出さない')
+ok(ann('c2').length === 1 && /仲間にした/.test(ann('c2')[0].title), 'クラスc2：「仲間にした」が 1つ')
+ok(ann('c1').length === 1 && /仲間にした/.test(ann('c1')[0].title), 'クラスc1：何人 仲間にしても 1つだけ')
+r = await call('POST', '/api/pj/santa-met', 's1'); ok(r.j && r.j.posted === true, '出会った → おしらせ')
+r = await call('POST', '/api/pj/santa-met', 's4'); ok(r.j && r.j.posted === false, '同じ クラスで 2人目が 出会っても 出さない')
+ok(ann('c1').length === 2 && /出会った/.test(ann('c1')[1].title), 'クラスc1：「出会った」も 1つ')
+ok(!ann('c1').concat(ann('c2')).some((x) => /\bA\b|\bD\b|s1|s4/.test(x.title + x.body)), 'おしらせに 名前や IDは 出ない')
+r = await call('POST', '/api/pj/santa-met', 's2'); ok(r.j && !r.j.posted && db.db.prepare("SELECT count(*) n FROM announcements WHERE class_id IS NULL").get().n === 0, 'クラスに いない子は 出さない')
 console.log(`\n${pass}/${pass + fail} passed`); process.exit(fail ? 1 : 0)
