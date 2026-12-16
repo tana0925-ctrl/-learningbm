@@ -431,6 +431,15 @@ export function installPj(app: any, d: Deps) {
   // 🎁 PJ_REWARD_PICK_V1 ごほうびの 一覧（アプリの ふつうの 画面からも よぶ。先生PJを ひらいていない子にも 出す）
   // 🎅 SANTA_GIFT_V1（2026-12-15 先生の指示）サンタ様を バトルで 仲間にしたら（はじめての 1回だけ）スーパーレアスカウト券 5まい。
   //   よぶのは サンタ戦に 勝って はじめて 仲間に なった ときだけ（交換では よばない）。サーバでも 1人1回（st.santaG）
+  // 🥇 SANTA_FIRST_V1（12/16 先生）いちばん はじめに サンタ様を 仲間にした 子（全体で 1人）には 追加で 券 2まい（コインなら 3000）
+  async function santaFirst(env: any, uid: string) {
+    try { const r: any = await env.DB.prepare("INSERT OR IGNORE INTO pj_meta (k, v) VALUES ('santaFirst2026', ?)").bind(uid).run(); return !!(r && r.meta && r.meta.changes) } catch (_e) { return false }
+  }
+  async function addCoins(env: any, uid: string, amt: number) {
+    await env.DB.prepare("UPDATE progress SET state_json = json_set(json_set(state_json, '$.coins', COALESCE(CAST(json_extract(state_json, '$.coins') AS INTEGER), 0) + ?), '$._pjGiftCoins', COALESCE(CAST(json_extract(state_json, '$._pjGiftCoins') AS INTEGER), 0) + ?), updated_at=datetime('now') WHERE user_id=? AND json_valid(state_json)").bind(amt, amt, uid).run()
+    const r: any = await env.DB.prepare("SELECT CAST(json_extract(state_json,'$._pjGiftCoins') AS INTEGER) AS g FROM progress WHERE user_id=?").bind(uid).first()
+    return r ? Number(r.g) : null
+  }
   app.post('/api/pj/santa-gift', async (c: any) => {
     await ensure(c.env)
     const w: any = await who(c, d)
@@ -444,9 +453,9 @@ export function installPj(app: any, d: Deps) {
         L.st.santaG = jstToday() + ':coin'
         if (!(await save(c.env, uid, L.st, L.ver))) continue
         try {
-          await c.env.DB.prepare("UPDATE progress SET state_json = json_set(json_set(state_json, '$.coins', COALESCE(CAST(json_extract(state_json, '$.coins') AS INTEGER), 0) + ?), '$._pjGiftCoins', COALESCE(CAST(json_extract(state_json, '$._pjGiftCoins') AS INTEGER), 0) + ?), updated_at=datetime('now') WHERE user_id=? AND json_valid(state_json)").bind(5000, 5000, uid).run()
-          const r: any = await c.env.DB.prepare("SELECT CAST(json_extract(state_json,'$._pjGiftCoins') AS INTEGER) AS g FROM progress WHERE user_id=?").bind(uid).first()
-          return c.json({ ok: true, coins: 5000, pjGiftCoins: r ? Number(r.g) : null })
+          const first = await santaFirst(c.env, uid), amt = 5000 + (first ? 3000 : 0)
+          const g = await addCoins(c.env, uid, amt)
+          return c.json({ ok: true, coins: amt, first, pjGiftCoins: g })
         } catch (_e) {
           try { const L2 = await load(c.env, uid); delete L2.st.santaG; await save(c.env, uid, L2.st, L2.ver) } catch (_e2) {}
           return c.json({ ok: false, error: 'coin' })
@@ -467,9 +476,9 @@ export function installPj(app: any, d: Deps) {
         L.st.santaG = jstToday() + ':coin'
         if (!(await save(c.env, w.sid, L.st, L.ver))) continue
         try {
-          await c.env.DB.prepare("UPDATE progress SET state_json = json_set(json_set(state_json, '$.coins', COALESCE(CAST(json_extract(state_json, '$.coins') AS INTEGER), 0) + ?), '$._pjGiftCoins', COALESCE(CAST(json_extract(state_json, '$._pjGiftCoins') AS INTEGER), 0) + ?), updated_at=datetime('now') WHERE user_id=? AND json_valid(state_json)").bind(5000, 5000, uid).run()
-          const r: any = await c.env.DB.prepare("SELECT CAST(json_extract(state_json,'$._pjGiftCoins') AS INTEGER) AS g FROM progress WHERE user_id=?").bind(uid).first()
-          return c.json({ ok: true, coins: 5000, pjGiftCoins: r ? Number(r.g) : null })
+          const first = await santaFirst(c.env, uid), amt = 5000 + (first ? 3000 : 0)
+          const g = await addCoins(c.env, uid, amt)
+          return c.json({ ok: true, coins: amt, first, pjGiftCoins: g })
         } catch (_e) {
           try { const L2 = await load(c.env, w.sid); delete L2.st.santaG; await save(c.env, w.sid, L2.st, L2.ver) } catch (_e2) {}
           return c.json({ ok: false, error: 'coin' })
@@ -484,7 +493,14 @@ export function installPj(app: any, d: Deps) {
       const add: any[] = []
       for (let i = 1; i <= 5; i++) add.push({ id: 'santa' + i, t: 'super', why: 'special', note: 'サンタ様を 仲間にした おいわい' })
       L.st.pg = (L.st.pg || []).filter((x: any) => !(x && /^santa[1-5]$/.test(String(x.id)))).concat(add).slice(-25)
-      if (await save(c.env, w.sid, L.st, L.ver)) return c.json({ ok: true, n: 5 })
+      if (await save(c.env, w.sid, L.st, L.ver)) {
+        let n = 5, first = false
+        if (await santaFirst(c.env, String(w.u.id))) {
+          first = true; n = 7
+          for (let i = 1; i <= 2; i++) await pjPushGift(c.env, w.sid, { id: 'santaF' + i, t: 'super', why: 'special', note: '🥇 いちばん はじめに サンタ様を 見つけた ボーナス' })
+        }
+        return c.json({ ok: true, n, first })
+      }
     }
     return c.json({ ok: false, error: 'busy' })
   })

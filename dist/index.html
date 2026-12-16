@@ -14842,7 +14842,7 @@ function grantOcha(){
 
                 // SANTA_HINT_V1（2026-12-16 先生の指示）サンタ様の 期間（12/15〜1/10）だけ、ぼかした うわさを そえる
                 let __santaHint = '';
-                try { const d = new Date(), m = d.getMonth(), day = d.getDate(); if ((m === 11 && day >= 15) || (m === 0 && day <= 10)) __santaHint = "\n\n🎅 うわさ…\nサンタ様は、がんばって 学んでいる人の 前に あらわれるらしい…"; } catch (e) {}
+                try { const d = new Date(), m = d.getMonth(), day = d.getDate(); if ((m === 11 && day >= 15) || (m === 0 && day <= 10)) __santaHint = "\n\n🎅 うわさ…\n" + (Math.random() < 0.03 ? "サンタ様は、阪神マンが るすの ときに、こっそり 代わりを して いるらしい…" : (Math.random() < 0.5 ? "サンタ様は、がんばって 学んでいる人の 前に あらわれるらしい…" : "いちばん はじめに サンタ様を 見つけた人には、とくべつな ボーナスが あるらしい…")); } catch (e) {}   // SANTA_FIRST_V1 うわさは 2つから ランダム
                 alert("元気いっぱいです！\nどんどん冒険しよう！" + __santaHint);
             }
         };
@@ -20820,10 +20820,11 @@ if (enemyMon.id === SANTA_ID) {
                     // SANTA_GIFT_V3（12/15）先生PJの 子は「券 5まい」か「5000コイン」を えらぶ。先生PJを やっていない 子は 5000コイン
                     const __sgPost = (o) => fetch('/api/pj/santa-gift', { method: 'POST', credentials: 'include', headers: { 'content-type': 'application/json' }, body: JSON.stringify(o || {}) }).then((r) => r.json());
                     const __sgDone = (j) => {
-                        if (j && j.ok && j.n) alert("🎁 サンタ様から プレゼント！\n先生PJの スーパーレアスカウト券 5まい！\n（ごほうびの ところで 受け取ってね）");
+                        const __first = (j && j.first) ? "\n\n🥇 いちばん はじめに サンタ様を 見つけた！ ボーナスつき！" : "";   // SANTA_FIRST_V1
+                        if (j && j.ok && j.n) alert("🎁 サンタ様から プレゼント！\n先生PJの スーパーレアスカウト券 " + j.n + "まい！" + __first + "\n（ごほうびの ところで 受け取ってね）");
                         else if (j && j.ok && j.coins) {
                             try { player.coins = (Number(player.coins) || 0) + Number(j.coins); if (typeof j.pjGiftCoins === 'number') player._pjGiftCoins = j.pjGiftCoins; window.__coinWhy = '🎅 サンタ様'; saveData(); const ce = document.getElementById('coinCount'); if (ce) ce.innerText = player.coins || 0; } catch(e) {}
-                            alert("🎁 サンタ様から プレゼント！\n" + j.coins + "コイン！");
+                            alert("🎁 サンタ様から プレゼント！\n" + j.coins + "コイン！" + __first);
                         }
                     };
                     (async () => {
