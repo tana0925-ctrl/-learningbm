@@ -21440,8 +21440,14 @@ let rewardMsg = "";
                 return;
             }
             // 🎅 SANTA_NOBALL_V1（2026-12-16 先生）サンタ様は ボールでは つかまらない（勝ったあと 30%で 仲間に なる ほうだけ）
+            //   SANTA_ANGRY_V1（12/16 先生「怒って 逃げていく」）ボールを 投げると おこって 帰ってしまう（ボールは へる・仲間には ならない）
             if (typeof SANTA_ID !== 'undefined' && enemy.id === SANTA_ID) {
-                document.getElementById('messageLog').innerHTML = "🎅「ふぉふぉふぉ…そんな ものは きかんぞ」<br>サンタ様には ボールが 効かない！";
+                player.balls--;
+                try { document.getElementById('battleBallCount').innerText = player.balls; } catch(e) {}
+                battle.active = false;
+                try { saveData(); } catch(e) {}
+                alert("🎅「な、なんじゃと！？\nわしを ボールで つかまえようなど…\nけしからーん！！💢」\n\nサンタ様は おこって 帰ってしまった…");
+                try { executeRun(); } catch(e) { try { setMode('training'); } catch(e2) {} }
                 return;
             }
             // 🏖️ 夏フェスの復習バトル/大ボスはボール捕獲不可（捕獲で終わるとスタンプが入らず、
