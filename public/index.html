@@ -28630,6 +28630,7 @@ function handleCorrectAnswer() {
 
             if (ups > 0) msg += ` <span class="text-yellow-500 font-bold text-base block">レベルアップ！ (+${ups})</span>`;
             msg += evoMsgHtml;
+            try { HanshinManSystem.onTrainingCorrectForSanta(); } catch(e) {}   // SANTA_NOREROLL_V1
             // デイリー：キャラ別メダル（修行で5問正解）
             try{
                 const __r = addTrainingCorrectForMedal(targetId);
@@ -33437,9 +33438,18 @@ setHanshinButton: function(modeOrBool) {
                         }
                     }
 
-                    if (typeof isSantaSeason !== 'function') return;
-                    if (!isSantaSeason()) return;
-                    if (Math.random() < 0.05) {
+                    // 🎅 SANTA_NOREROLL_V1（2026-12-16 先生「リセマラ対策」）修行を 始めた ときには 抽選しない。
+                    //   修行で 10問 正解する ごとに 1回 抽選（10%）。出たり 入ったりでは 出ない
+                    this.__santaCorrect = 0;
+                } catch(e) {}
+            },
+            onTrainingCorrectForSanta: function() {
+                try {
+                    if (typeof isSantaSeason !== 'function' || !isSantaSeason()) return;
+                    if (this.santaActive || this.valentineActive || this.newyearActive || this.furisodeActive) return;
+                    this.__santaCorrect = (this.__santaCorrect || 0) + 1;
+                    if (this.__santaCorrect % 10 !== 0) return;
+                    if (Math.random() < 0.10) {
                         this.santaActive = true;
                         this.setHanshinButton(true);
                     }
