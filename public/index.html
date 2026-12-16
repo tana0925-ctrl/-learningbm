@@ -33439,7 +33439,7 @@ setHanshinButton: function(modeOrBool) {
                     }
 
                     // 🎅 SANTA_NOREROLL_V1（2026-12-16 先生「リセマラ対策」）修行を 始めた ときには 抽選しない。
-                    //   修行で 10問 正解する ごとに 1回 抽選（10%）。出たり 入ったりでは 出ない
+                    //   修行で 5問 正解した ときに 1回だけ 抽選（5%・V2）。出たり 入ったりでは 出ない
                     this.__santaCorrect = 0;
                 } catch(e) {}
             },
@@ -33448,8 +33448,9 @@ setHanshinButton: function(modeOrBool) {
                     if (typeof isSantaSeason !== 'function' || !isSantaSeason()) return;
                     if (this.santaActive || this.valentineActive || this.newyearActive || this.furisodeActive) return;
                     this.__santaCorrect = (this.__santaCorrect || 0) + 1;
-                    if (this.__santaCorrect % 10 !== 0) return;
-                    if (Math.random() < 0.10) {
+                    // SANTA_NOREROLL_V2（12/16 先生「前の 確率に ちかづけて」）1回の 修行で 5問 正解した ときに 1回だけ 5%（前と 同じ 確率・解かずに 出入りでは 出ない）
+                    if (this.__santaCorrect !== 5) return;
+                    if (Math.random() < 0.05) {
                         this.santaActive = true;
                         this.setHanshinButton(true);
                     }
