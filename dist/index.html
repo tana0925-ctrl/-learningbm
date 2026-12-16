@@ -14871,7 +14871,7 @@ function grantOcha(){
                         "サンタ様は、1回 勝っただけでは なかなか 仲間に ならないらしい…。あきらめない 人が すきなんだって",
                         "サンタ様に ボールを 投げると、ものすごく おこるらしい…",
                         "サンタ様は、その人の 学年に あった 問題で 勝負してくるらしい…",
-                        "サンタ様は、先頭の 仲間と そっくりの 強さで 勝負してくるらしい…"];
+                        "サンタ様は、手持ちの 仲間で いちばん 強い キャラと そっくりの 強さで 勝負してくるらしい…"];
                     if (!taken) pool.push("いちばん はじめに サンタ様を 見つけた人には、とくべつな ボーナスが あるらしい…");
                     const h = Math.random() < 0.10 ? "サンタ様は、阪神マンが るすの ときに、こっそり 代わりを して いるらしい…" : pool[Math.floor(Math.random() * pool.length)];
                     alert("元気いっぱいです！\nどんどん冒険しよう！\n\n🎅 うわさ…\n" + h);
@@ -19491,10 +19491,16 @@ try{
                     // 🎅 SANTA_MIRROR_V1（2026-12-16 先生「同じ ステータス」）サンタ様は 先頭の キャラと 同じ レベル・同じ ステータスで 勝負
                     try {
                         if (typeof SANTA_ID !== 'undefined' && enemyId === SANTA_ID) {
-                            const __lid = Array.isArray(player.party) ? Number(player.party[0]) : null;
-                            const __lm = (__lid && player.monsters && player.monsters[__lid]) ? player.monsters[__lid] : null;
-                            const __ld = __lid ? getMonster(__lid) : null;
-                            if (__lm && __ld) { eLvl = Math.max(1, Math.min(100, Number(__lm.level) || 1)); eStats = Object.assign({}, getStats(__ld, eLvl)); }
+                            // SANTA_MIRROR_V2（12/16 先生）手持ち 3体の 中で いちばん 強い キャラの レベル・ステータス（強さ＝HP＋攻撃×2＋防御）
+                            let __best = null;
+                            (Array.isArray(player.party) ? player.party.slice(0, 3) : []).forEach((pid) => {
+                                const id = Number(pid), md = player.monsters && player.monsters[id], d = getMonster(id);
+                                if (!md || !d) return;
+                                const lv = Math.max(1, Math.min(100, Number(md.level) || 1)), st = getStats(d, lv);
+                                const pw = (Number(st.maxHp || st.hp) || 0) + (Number(st.atk) || 0) * 2 + (Number(st.def) || 0);
+                                if (!__best || pw > __best.pw) __best = { lv, st, pw };
+                            });
+                            if (__best) { eLvl = __best.lv; eStats = Object.assign({}, __best.st); }
                         }
                     } catch (e) {}
                     var __mewtwoRampage = !!(battle && battle.forcedEncounter && battle.forcedEncounter.rampage && Number(battle.forcedEncounter.enemyId) === MEWTWO_ID);
