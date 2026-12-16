@@ -14841,9 +14841,18 @@ function grantOcha(){
                 } catch (e) {}
 
                 // SANTA_HINT_V1（2026-12-16 先生の指示）サンタ様の 期間（12/15〜1/10）だけ、ぼかした うわさを そえる
-                let __santaHint = '';
-                try { const d = new Date(), m = d.getMonth(), day = d.getDate(); if ((m === 11 && day >= 15) || (m === 0 && day <= 10)) __santaHint = "\n\n🎅 うわさ…\n" + (Math.random() < 0.03 ? "サンタ様は、阪神マンが るすの ときに、こっそり 代わりを して いるらしい…" : (Math.random() < 0.5 ? "サンタ様は、がんばって 学んでいる人の 前に あらわれるらしい…" : "いちばん はじめに サンタ様を 見つけた人には、とくべつな ボーナスが あるらしい…")); } catch (e) {}   // SANTA_FIRST_V1 うわさは 2つから ランダム
-                alert("元気いっぱいです！\nどんどん冒険しよう！" + __santaHint);
+                // SANTA_FIRST_V2 1番乗りが 出たら「ボーナス」の うわさは 出さない
+                let __inSeason = false;
+                try { const d = new Date(), m = d.getMonth(), day = d.getDate(); __inSeason = (m === 11 && day >= 15) || (m === 0 && day <= 10); } catch (e) {}
+                if (!__inSeason) { alert("元気いっぱいです！\nどんどん冒険しよう！"); return; }
+                (async () => {
+                    let taken = false;
+                    try { const j = await Promise.race([fetch('/api/pj/santa-first', { credentials: 'include' }).then((r) => r.json()), new Promise((res) => setTimeout(() => res(null), 1500))]); taken = !!(j && j.taken); } catch (e) {}
+                    const pool = ["サンタ様は、がんばって 学んでいる人の 前に あらわれるらしい…"];
+                    if (!taken) pool.push("いちばん はじめに サンタ様を 見つけた人には、とくべつな ボーナスが あるらしい…");
+                    const h = Math.random() < 0.03 ? "サンタ様は、阪神マンが るすの ときに、こっそり 代わりを して いるらしい…" : pool[Math.floor(Math.random() * pool.length)];
+                    alert("元気いっぱいです！\nどんどん冒険しよう！\n\n🎅 うわさ…\n" + h);
+                })();
             }
         };
 

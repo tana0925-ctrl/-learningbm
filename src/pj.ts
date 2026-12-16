@@ -440,6 +440,10 @@ export function installPj(app: any, d: Deps) {
     const r: any = await env.DB.prepare("SELECT CAST(json_extract(state_json,'$._pjGiftCoins') AS INTEGER) AS g FROM progress WHERE user_id=?").bind(uid).first()
     return r ? Number(r.g) : null
   }
+  // SANTA_FIRST_V2（12/16 先生「取られたら けす」）1番乗りが もう 出たか（うわさを 出し分ける ため）
+  app.get('/api/pj/santa-first', async (c: any) => {
+    try { await ensure(c.env); const r: any = await c.env.DB.prepare("SELECT 1 AS x FROM pj_meta WHERE k='santaFirst2026'").first(); return c.json({ ok: true, taken: !!r }) } catch (_e) { return c.json({ ok: false, taken: false }) }
+  })
   app.post('/api/pj/santa-gift', async (c: any) => {
     await ensure(c.env)
     const w: any = await who(c, d)
