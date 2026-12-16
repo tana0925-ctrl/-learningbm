@@ -8,6 +8,7 @@ const ok = (c, m) => { if (c) { pass++; console.log('PASS | ' + m) } else { fail
 function b64u(buf) { return Buffer.from(buf).toString('base64').replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '') }
 async function sign(p) { const e = new TextEncoder(); const d = b64u(e.encode(JSON.stringify(p))); const k = await crypto.subtle.importKey('raw', e.encode(SECRET), { name: 'HMAC', hash: 'SHA-256' }, false, ['sign']); return `v1.${d}.${b64u(new Uint8Array(await crypto.subtle.sign('HMAC', k, e.encode(d))))}` }
 const db = new FakeD1(); db.db.exec(SCHEMA)
+db.db.exec(`CREATE TABLE IF NOT EXISTS announcements (id TEXT PRIMARY KEY, class_id TEXT, teacher_id TEXT NOT NULL, title TEXT NOT NULL, body TEXT NOT NULL, created_at TEXT NOT NULL DEFAULT (datetime('now')))`)
 db.db.exec(`CREATE TABLE IF NOT EXISTS student_weekly_plans (user_id TEXT, week_key TEXT, plan_approved INTEGER)`)
 db._run("INSERT INTO users (id, role, login_id, name, grade, class_name) VALUES ('s1','student','s1','A',6,'')")
 db._run("INSERT INTO users (id, role, login_id, name, grade, class_name) VALUES ('s2','student','s2','B',6,'')")
@@ -65,4 +66,10 @@ r = await call('POST', '/api/pj/santa-gift', 's0', 'student', { pick: 'tk' }); c
 ok(r.j && r.j.n === 7 && r.j.first && g0.filter((x) => x.t === 'super').length === 7 && g0.some((x) => x.id === 'santaF1'), 'いちばん はじめ（券）→ 5＋ボーナス2＝7まい（' + JSON.stringify(r.j) + '）')
 db._run("INSERT INTO users (id, role, login_id, name, grade, class_name) VALUES ('s9','student','s9','Y',6,'')"); db._run("INSERT INTO class_members (class_id, user_id) VALUES ('c1','s9')")
 r = await call('POST', '/api/pj/santa-gift', 's9', 'student', { pick: 'tk' }); ok(r.j && r.j.n === 5 && !r.j.first, '2番目からは ボーナスなし')
+// 📢 クラスへの おしらせ（名前なし）
+const ann = (cid) => db.db.prepare('SELECT title, body FROM announcements WHERE class_id = ? ORDER BY rowid').all(cid)
+const a2 = ann('c2'); ok(a2.length === 1 && /はじめて/.test(a2[0].body) && /いちばん はじめ/.test(a2[0].body), 'クラスc2：1人目（ぜんたい1番）の おしらせ（' + (a2[0] && a2[0].title) + '）')
+const a1 = ann('c1'); ok(a1.length >= 3 && /2人目/.test(a1[1].title), 'クラスc1：2人目・3人目… と かぞえる（' + a1.map((x) => x.title).join(' / ') + '）')
+ok(!a1.concat(a2).some((x) => /\bA\b|\bD\b|s1|s4/.test(x.title + x.body)), 'おしらせに 名前や IDは 出ない')
+ok(db.db.prepare("SELECT count(*) n FROM announcements WHERE class_id IS NULL").get().n === 0, 'クラスに いない子の ときは 出さない')
 console.log(`\n${pass}/${pass + fail} passed`); process.exit(fail ? 1 : 0)
