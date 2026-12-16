@@ -13342,7 +13342,7 @@ function startSantaBattle() {
             battle.pveArea = 'decimal';
             battle.forcedEncounter = {
                 enemyId: SANTA_ID,
-                forcedLevel: Math.min(100, Math.max(10, leaderLv + 10)),
+                forcedLevel: Math.min(100, Math.max(1, leaderLv)),   // SANTA_MIRROR_V1 先頭と 同じ レベル
                 guaranteedCapture: true
             };
             initBattlePvE(false);
@@ -19474,6 +19474,15 @@ try{
                     if (eLvl == null) eLvl = Math.max(1, Math.min(100, (playerLevel || 1) + 10));
 
                     let eStats = getStats(m, eLvl);
+                    // 🎅 SANTA_MIRROR_V1（2026-12-16 先生「同じ ステータス」）サンタ様は 先頭の キャラと 同じ レベル・同じ ステータスで 勝負
+                    try {
+                        if (typeof SANTA_ID !== 'undefined' && enemyId === SANTA_ID) {
+                            const __lid = Array.isArray(player.party) ? Number(player.party[0]) : null;
+                            const __lm = (__lid && player.monsters && player.monsters[__lid]) ? player.monsters[__lid] : null;
+                            const __ld = __lid ? getMonster(__lid) : null;
+                            if (__lm && __ld) { eLvl = Math.max(1, Math.min(100, Number(__lm.level) || 1)); eStats = Object.assign({}, getStats(__ld, eLvl)); }
+                        }
+                    } catch (e) {}
                     var __mewtwoRampage = !!(battle && battle.forcedEncounter && battle.forcedEncounter.rampage && Number(battle.forcedEncounter.enemyId) === MEWTWO_ID);
                     if (__mewtwoRampage) {
                         const HPx = 6.0, ATKx = 3.0, DEFx = 2.5;
