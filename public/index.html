@@ -1836,6 +1836,13 @@ function formatYMD(d){
 .gym-select-card .gym-face-back{ pointer-events: none; }
 .gym-select-card.is-loop2 .gym-face-front{ pointer-events: none; }
 .gym-select-card.is-loop2 .gym-face-back{ pointer-events: auto; }
+/* GYMFLIP_FIX_V1（2026-12-16 フィードバック「タマゴバトルで 逆襲に すると 挑戦が 2つ 出る」）iPad などの Safari は
+   -webkit- が ないと 裏面を かくせず、表と 裏の「挑戦」が 両方 見えていた → プレフィックスを つけ、見えない 面は 半回転の あとで 消す */
+.gym-select-card .gym-face { -webkit-backface-visibility: hidden; }
+.gym-select-card .gym-flip-inner { -webkit-transform-style: preserve-3d; }
+.gym-select-card .gym-face-back { visibility: hidden; transition: visibility 0s linear 210ms; }
+.gym-select-card.is-loop2 .gym-face-back { visibility: visible; }
+.gym-select-card.is-loop2 .gym-face-front { visibility: hidden; transition: visibility 0s linear 210ms; }
 .gym-select-card button[data-eggstage]{ position: relative; z-index: 5; pointer-events: auto; }
 
 /* =========================================
