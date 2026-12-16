@@ -21439,6 +21439,11 @@ let rewardMsg = "";
                 document.getElementById('messageLog').innerHTML = "この相手にはボールが効かない！";
                 return;
             }
+            // 🎅 SANTA_NOBALL_V1（2026-12-16 先生）サンタ様は ボールでは つかまらない（勝ったあと 30%で 仲間に なる ほうだけ）
+            if (typeof SANTA_ID !== 'undefined' && enemy.id === SANTA_ID) {
+                document.getElementById('messageLog').innerHTML = "🎅「ふぉふぉふぉ…そんな ものは きかんぞ」<br>サンタ様には ボールが 効かない！";
+                return;
+            }
             // 🏖️ 夏フェスの復習バトル/大ボスはボール捕獲不可（捕獲で終わるとスタンプが入らず、
             // 次回も同じ相手(蚊取りまこと等)が出続けるバグの原因だった。仲間はミッション達成で加入）
             if ((battle.forcedEncounter && (battle.forcedEncounter.summerFest || battle.forcedEncounter.summerFestBoss)) || (enemy.id >= 935 && enemy.id <= 939) || (enemy.id >= 957 && enemy.id <= 963)) {
@@ -30594,7 +30599,7 @@ const badge = inParty ? '<div class="party-badge">PT</div>' : '';
             if(typeof MEWTWO_ID!=='undefined' && id===MEWTWO_ID) return 'ラボ（復活失敗でムダにしたかけらが累計50ごと）に出現。倒すと仲間';
             if(typeof BROCCOLI_TEACHER_ID!=='undefined' && id===BROCCOLI_TEACHER_ID) return '分数の村で7連勝（出てきた八百屋を倒す）';
             if(typeof PITTARI_MAI_ID!=='undefined' && id===PITTARI_MAI_ID) return 'ちゃんと休けいしたごほうび（隠し）';
-            if(typeof SANTA_ID!=='undefined' && id===SANTA_ID) return 'クリスマス〜お正月（12/24〜1/10）に出現。倒すと仲間';
+            if(typeof SANTA_ID!=='undefined' && id===SANTA_ID) return 'クリスマス〜お正月（12/15〜1/10）に出現。倒すと 仲間に なることも';
             if(typeof NEWYEAR_ID!=='undefined' && id===NEWYEAR_ID) return 'お正月（1/1〜1/10）に出現。倒すと仲間';
             if(typeof FURISODE_ID!=='undefined' && id===FURISODE_ID) return '成人式シーズン（1/10〜1/13）に出現。倒すと仲間';
             if(typeof VALENTINE_ID!=='undefined' && id===VALENTINE_ID) return 'バレンタイン（2/11〜2/17）に出現。倒すと仲間';
