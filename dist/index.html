@@ -14818,8 +14818,17 @@ function grantOcha(){
                 statusEl.innerText = "😫";
                 statusEl.title = "疲れ気味...経験値が半分になります。30分休憩しよう。";
             } else {
-                statusEl.innerText = "😀";
-                statusEl.title = "元気いっぱい！";
+                // SANTA_HINT_V2（12/16 先生）うわさが ある 期間（12/15〜1/10）は 😀に ふきだしを つける
+                let __rumor = false;
+                try { const d = new Date(), m = d.getMonth(), day = d.getDate(); __rumor = (m === 11 && day >= 15) || (m === 0 && day <= 10); } catch (e) {}
+                if (__rumor) {
+                    statusEl.style.position = 'relative';
+                    statusEl.innerHTML = '😀<span class="animate-bounce" style="position:absolute;top:-11px;right:-15px;font-size:16px;line-height:1;pointer-events:none">💬</span>';
+                    statusEl.title = "元気いっぱい！ なにか うわさが あるみたい…（おしてみよう）";
+                } else {
+                    statusEl.innerText = "😀";
+                    statusEl.title = "元気いっぱい！";
+                }
             }
         }
         window.showTiredInfo = function () {
