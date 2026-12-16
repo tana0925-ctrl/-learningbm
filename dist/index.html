@@ -13339,7 +13339,14 @@ function startSantaBattle() {
                 battle._santaPrevPveArea = (battle.pveArea || selectedPvEAreaId || 'decimal');
             } catch(e) { battle._santaPrevPveArea = (battle.pveArea || 'decimal'); }
 
-            battle.pveArea = 'decimal';
+            // SANTA_GRADE_V1（2026-12-16 先生「あわせる」）学年に あわせた 問題：6年＝分数×÷分数／5年＝小数×÷小数／4年以下＝小数の海
+            battle.pveArea = (function () {
+                let g = 0; try { g = Number(window.__userGrade || 0) || 0; } catch (e) {}
+                const pick = (a) => a[Math.floor(Math.random() * a.length)];
+                if (g >= 6) return pick(['m6-frac-mul', 'm6-frac-div']);
+                if (g === 5) return pick(['m5-dec-mul', 'm5-dec-div']);
+                return 'decimal';
+            })();
             battle.forcedEncounter = {
                 enemyId: SANTA_ID,
                 forcedLevel: Math.min(100, Math.max(1, leaderLv)),   // SANTA_MIRROR_V1 先頭と 同じ レベル
@@ -30614,7 +30621,7 @@ const badge = inParty ? '<div class="party-badge">PT</div>' : '';
             if(typeof MEWTWO_ID!=='undefined' && id===MEWTWO_ID) return 'ラボ（復活失敗でムダにしたかけらが累計50ごと）に出現。倒すと仲間';
             if(typeof BROCCOLI_TEACHER_ID!=='undefined' && id===BROCCOLI_TEACHER_ID) return '分数の村で7連勝（出てきた八百屋を倒す）';
             if(typeof PITTARI_MAI_ID!=='undefined' && id===PITTARI_MAI_ID) return 'ちゃんと休けいしたごほうび（隠し）';
-            if(typeof SANTA_ID!=='undefined' && id===SANTA_ID) return 'クリスマス〜お正月（12/15〜1/10）に出現。倒すと 仲間に なることも';
+            if(typeof SANTA_ID!=='undefined' && id===SANTA_ID) return 'クリスマス〜お正月（12/15〜1/10）に出現。学年に あわせた 問題で 勝負。倒すと 仲間に なることも';
             if(typeof NEWYEAR_ID!=='undefined' && id===NEWYEAR_ID) return 'お正月（1/1〜1/10）に出現。倒すと仲間';
             if(typeof FURISODE_ID!=='undefined' && id===FURISODE_ID) return '成人式シーズン（1/10〜1/13）に出現。倒すと仲間';
             if(typeof VALENTINE_ID!=='undefined' && id===VALENTINE_ID) return 'バレンタイン（2/11〜2/17）に出現。倒すと仲間';
