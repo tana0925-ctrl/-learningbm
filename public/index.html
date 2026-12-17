@@ -33466,8 +33466,9 @@ setHanshinButton: function(modeOrBool) {
                     if (this.santaActive || this.valentineActive || this.newyearActive || this.furisodeActive) return;
                     this.__santaCorrect = (this.__santaCorrect || 0) + 1;
                     // SANTA_NOREROLL_V2（12/16 先生「前の 確率に ちかづけて」）1回の 修行で 5問 正解した ときに 1回だけ 5%（前と 同じ 確率・解かずに 出入りでは 出ない）
-                    if (this.__santaCorrect !== 5) return;
-                    if (Math.random() < 0.05) {
+                    // SANTA_NOREROLL_V3（12/17 先生「5問 以上で 抽選し 続けちゃ だめ？」）5問目 からは 正解する たびに 抽選（1回 1%）
+                    if (this.__santaCorrect < 5) return;
+                    if (Math.random() < 0.01) {
                         this.santaActive = true;
                         this.setHanshinButton(true);
                     }
