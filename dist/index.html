@@ -56035,7 +56035,7 @@ async function _loadStudentContactNotes(){
           var now = new Date();
           var dl = new Date(n.rewardDeadline);
           if(now <= dl){
-            deadlineInfo = '<div class="text-xs text-orange-600 mt-1 font-bold">💰 '+n.rewardCoins+'コインGET！（'+n.rewardDeadline.slice(0,16).replace('T',' ')+'まで）</div>';
+            deadlineInfo = '<div class="text-xs text-orange-600 mt-1 font-bold">💰 '+n.rewardCoins+'コインGET！（'+(function(){ try{ var d=new Date(n.rewardDeadline); if(isNaN(d.getTime())) return n.rewardDeadline.slice(0,16).replace('T',' '); return (d.getMonth()+1)+'/'+d.getDate()+' '+d.getHours()+':'+String(d.getMinutes()).padStart(2,'0'); }catch(e){ return ''; } })()+'まで）</div>';
           } else {
             deadlineInfo = '<div class="text-xs text-slate-400 mt-1">報酬の締切は過ぎました</div>';
           }

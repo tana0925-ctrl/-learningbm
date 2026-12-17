@@ -9340,7 +9340,7 @@ function _faKarteGraphs(d){
             var card = document.createElement('div');
             var sched = cnFuture(n.publishAt);   // CONTACT_SCHEDULE_V1
             card.className = sched ? 'border-2 border-dashed rounded-lg p-3 bg-amber-50 border-amber-300' : 'border rounded-lg p-3 bg-blue-50 border-blue-200';
-            var deadlineStr = n.rewardDeadline ? '<span class="text-xs text-orange-600">報酬締切: '+escH(n.rewardDeadline).slice(0,16)+'</span>' : '';
+            var deadlineStr = n.rewardDeadline ? '<span class="text-xs text-orange-600">報酬締切: '+escH(cnFmtJ(n.rewardDeadline))+'</span>' : '';
             card.innerHTML = '<div class="flex items-center justify-between mb-1">'
               + '<div class="font-bold text-sm">'+escH(n.dayKey)+' <span class="text-xs text-slate-400">'+escH(n.className||'')+'</span>'+(sched ? ' <span class="text-xs bg-amber-200 text-amber-800 px-1 rounded">⏰ '+escH(cnFmtUtc(n.publishAt))+' に 送信予定（まだ 子どもには 見えない）</span>' : (n.publishAt ? ' <span class="text-xs text-slate-400">（予約送信 '+escH(cnFmtUtc(n.publishAt))+'）</span>' : ''))+'</div>'
               + '<div class="flex items-center gap-2">'
@@ -9360,6 +9360,8 @@ function _faKarteGraphs(d){
       function cnLocal(d){ return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')+'T'+String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0'); }
       function cnPreset(addDay,h,mi){ var d=new Date(); d.setDate(d.getDate()+addDay); d.setHours(h,mi,0,0); if(d.getTime()<=Date.now()) d.setDate(d.getDate()+1); document.getElementById('cnPublishAt').value=cnLocal(d); cnSchedLabel(); }
       function cnSchedLabel(){ var v=document.getElementById('cnPublishAt').value, b=document.getElementById('cnSendBtn'); if(!b) return; if(v && new Date(v).getTime()>Date.now()){ var d=new Date(v); b.textContent='⏰ '+(d.getMonth()+1)+'/'+d.getDate()+' '+d.getHours()+':'+String(d.getMinutes()).padStart(2,'0')+' に 送信予約'; b.className='bg-amber-500 hover:bg-amber-600 text-white rounded px-4 py-2 font-bold text-sm'; } else { b.textContent='📓 送信'; b.className='bg-blue-500 hover:bg-blue-600 text-white rounded px-4 py-2 font-bold text-sm'; } }
+      // CN_TIME_V1（12/17 先生「この 時間 おかしい」）サーバの 時刻（UTC）を 日本時間で 見せる。Z つきの ISO も 空白区切りも OK
+      function cnFmtJ(s){ try{ if(!s) return ''; var t=String(s).trim(); if(!/[zZ]$|[+-]\\d\\d:?\\d\\d$/.test(t)) t=t.replace(' ','T')+'Z'; var d=new Date(t); if(isNaN(d.getTime())) return String(s).slice(0,16); return (d.getMonth()+1)+'/'+d.getDate()+'（'+'日月火水木金土'[d.getDay()]+'）'+d.getHours()+':'+String(d.getMinutes()).padStart(2,'0'); }catch(e){ return String(s).slice(0,16); } }
       function cnFmtUtc(s){ try{ var d=new Date(Date.parse(String(s).replace(' ','T')+'Z')); return (d.getMonth()+1)+'/'+d.getDate()+'（'+'日月火水木金土'[d.getDay()]+'）'+d.getHours()+':'+String(d.getMinutes()).padStart(2,'0'); }catch(e){ return String(s); } }
       function cnFuture(s){ try{ return !!s && Date.parse(String(s).replace(' ','T')+'Z') > Date.now(); }catch(e){ return false; } }
 
@@ -9410,7 +9412,7 @@ function _faKarteGraphs(d){
             var reward = r.rewardClaimed ? '<span class="text-green-600">💰</span>' : '<span class="text-slate-400">-</span>';
             html += '<div class="flex gap-2 items-center">'
               + '<span>'+escH(resolveStudentName(r.loginId, r.studentName))+'</span>'
-              + '<span class="text-xs text-slate-400">'+escH((r.readAt||'').slice(0,16))+'</span>'
+              + '<span class="text-xs text-slate-400">'+escH(cnFmtJ(r.readAt))+'</span>'
               + reward + '</div>';
           });
           wrap.innerHTML = html;
