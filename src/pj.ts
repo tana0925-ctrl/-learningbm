@@ -433,7 +433,7 @@ export function installPj(app: any, d: Deps) {
   //   よぶのは サンタ戦に 勝って はじめて 仲間に なった ときだけ（交換では よばない）。サーバでも 1人1回（st.santaG）
   // 🥇 SANTA_FIRST_V1（12/16 先生）いちばん はじめに サンタ様を 仲間にした 子（全体で 1人）には 追加で 券 2まい（コインなら 3000）
   async function santaFirst(env: any, uid: string) {
-    try { const r: any = await env.DB.prepare("INSERT OR IGNORE INTO pj_meta (k, v) VALUES ('santaFirst2026', ?)").bind(uid).run(); return !!(r && r.meta && r.meta.changes) } catch (_e) { return false }
+    try { const r: any = await env.DB.prepare("INSERT OR IGNORE INTO pj_meta (k, v) SELECT 'santaFirst2026', ? WHERE EXISTS (SELECT 1 FROM users WHERE id = ? AND role = 'student')").bind(uid, uid).run()   /* SANTA_PITY_V1 先生・admin の テストでは 「さいしょの 1人」に ならない */; return !!(r && r.meta && r.meta.changes) } catch (_e) { return false }
   }
   // 📢 SANTA_ANNOUNCE_V2（12/16 先生「数えなくていい。出会った・仲間にした の 2つ」）クラスごとに それぞれ 1回だけ（名前は 出さない）
   async function santaAnnounce(env: any, uid: string, kind: 'met' | 'join') {
