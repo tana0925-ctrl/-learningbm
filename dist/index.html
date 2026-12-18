@@ -38061,12 +38061,12 @@ function checkOldCoinFraud() {
           if(!d||!d.ok){ body.innerHTML='<div style="text-align:center;color:#64748b;padding:20px;">よみこみに失敗しました。</div>'; return; }
           if(!d.active){ body.innerHTML='<div style="text-align:center;color:#64748b;padding:24px;">いまは防衛戦をやっていないよ。<br>先生が「防衛戦」をはじめると、ここで出陣できるよ！</div>'; return; }
           var enemyHtml='<div style="font-weight:900;margin:6px 0;">👾 敵軍団（'+d.enemy_squad.length+'体）</div><div style="display:flex;flex-wrap:wrap;gap:6px;margin-bottom:8px;">'+d.enemy_squad.map(function(e){ return '<div style="background:#fef2f2;border:1px solid #fecaca;border-radius:8px;padding:4px 6px;font-size:12px;">'+e.sprite+_defEsc(e.name)+' <span style="color:#94a3b8;">HP'+e.hp+'</span></div>'; }).join('')+'</div><div style="font-size:12px;color:#64748b;margin-bottom:8px;">🏰 基地HP: '+d.base_hp+'</div>';
-          if(d.result){ var rs=d.result; var win=rs.result==='win'; var rewardHtml=d.my_reward?'<div id="defRewardBox" style="margin-top:8px;color:#b45309;font-weight:900;text-align:center;"></div>':''; body.innerHTML='<div style="text-align:center;padding:6px 0 12px;"><div style="font-size:28px;font-weight:900;color:'+(win?'#16a34a':'#dc2626')+';">'+(win?'🎉 しょうり！':'💥 はいぼく…')+'</div><div style="color:#64748b;font-size:13px;">🏰 基地HP のこり '+rs.base_hp_end+'</div></div>'+rewardHtml+'<button onclick="_defShowReplay()" style="width:100%;background:#4f46e5;color:#fff;border:0;border-radius:10px;padding:10px;font-weight:900;cursor:pointer;">▶ リプレイを見る（観戦）</button><div id="defReplay" style="margin-top:10px;"></div>'; if(d.my_reward) _defClaimReward(); return; }
+          if(d.result){ var rs=d.result; var win=rs.result==='win'; var rewardHtml='<div id="defRewardBox" style="margin-top:8px;color:#b45309;font-weight:900;text-align:center;"></div>'; body.innerHTML='<div style="text-align:center;padding:6px 0 12px;"><div style="font-size:28px;font-weight:900;color:'+(win?'#16a34a':'#dc2626')+';">'+(win?'🎉 しょうり！':'💥 はいぼく…')+'</div><div style="color:#64748b;font-size:13px;">🏰 基地HP のこり '+rs.base_hp_end+'</div></div>'+rewardHtml+'<button onclick="_defShowReplay()" style="width:100%;background:#4f46e5;color:#fff;border:0;border-radius:10px;padding:10px;font-weight:900;cursor:pointer;">▶ リプレイを見る（観戦）</button><div id="defReplay" style="margin-top:10px;"></div>'; _defClaimReward(); return; }
           if(d.decided && d.entries){ if(!d.entries.length){ body.innerHTML=enemyHtml+'<div style="text-align:center;color:#64748b;padding:16px;">だれも出陣しなかったので、決戦はおこなわれません。</div>'; return; } body.innerHTML='<div style="text-align:center;padding:8px 0;"><div style="font-size:18px;font-weight:900;color:#e11d48;">⚔ 決戦の時間！</div><div style="color:#64748b;font-size:13px;">'+d.entries.length+'体のなかま vs 敵軍団</div></div>'+enemyHtml+'<button onclick="_defStartResolve()" style="width:100%;background:#e11d48;color:#fff;border:0;border-radius:10px;padding:12px;font-weight:900;cursor:pointer;">決戦をはじめる！</button>'; return; }
           var partyIds=Array.isArray(player.party)?player.party.slice(0,3):[];
           var snaps=partyIds.map(function(id){ return _defSnapshot(id); }).filter(function(x){return x;});
           var decTxt=d.decision_at?new Date(d.decision_at).toLocaleString():'';
-          var head='<div style="font-size:12px;color:#64748b;margin-bottom:6px;">決戦：'+_defEsc(decTxt)+'</div>'+enemyHtml;
+          var head='<div id="defRewardBox" style="margin-bottom:6px;color:#b45309;font-weight:900;text-align:center;"></div><div style="font-size:12px;color:#64748b;margin-bottom:6px;">決戦：'+_defEsc(decTxt)+'</div>'+enemyHtml; _defClaimReward(); /* DEF_CLAIM_ALL_V1 まえの 回の ごほうびも ここで うけとる */
           if(d.my_entry && d.my_entry.monster){ var me=d.my_entry.monster; head+='<div style="background:#ecfdf5;border:1px solid #a7f3d0;border-radius:10px;padding:10px;margin-bottom:8px;"><div style="font-weight:900;color:#047857;">✅ 出陣ずみ</div><div style="font-size:14px;">'+me.sprite+_defEsc(me.name)+'（Lv'+me.level+'）／'+_defStratLabel(d.my_entry.strategy)+'</div></div><div style="font-size:12px;color:#64748b;margin-bottom:6px;">出しなおすこともできるよ↓</div>'; }
           if(!snaps.length){ body.innerHTML=head+'<div style="text-align:center;color:#64748b;padding:12px;">パーティにモンスターがいないみたい。先にパーティを決めてね。</div>'; return; }
           if(_defSelId==null && snaps.length) _defSelId=snaps[0].id;
@@ -38079,7 +38079,7 @@ function checkOldCoinFraud() {
         function _defSetStrat(s){ _defSelStrat=s; _defRender(); }
         async function _defDoSubmit(){ if(_defBusy)return; if(_defSelId==null){ alert('モンスターをえらんでね'); return; } var snap=_defSnapshot(_defSelId); if(!snap){ alert('そのモンスターは出せないみたい'); return; } if(!_defStatus||!_defStatus.event_key){ alert('いま出陣できません'); return; } _defBusy=true; try{ var r=await fetch('/api/defense/entry',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({event_key:_defStatus.event_key,monster:snap,strategy:_defSelStrat})}); var j=await r.json(); if(!j.ok) alert('出陣できませんでした（'+(j.error||'')+'）'); }catch(e){ alert('通信エラー'); } _defBusy=false; _defRender(); }
         async function _defStartResolve(){ if(_defBusy)return; _defBusy=true; var d=_defStatus; try{ var defenders=(d.entries||[]).map(function(en){ return _defApplyStrat(en.monster,en.strategy); }).filter(function(x){return x&&x.atk;}); var sim=_defSim(defenders,d.enemy_squad,d.base_hp); var r=await fetch('/api/defense/resolve',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({event_key:d.event_key,class_id:d.class_id,result:sim.result,base_hp_end:sim.baseHpEnd,log:sim.rounds})}); await r.json(); }catch(e){} _defBusy=false; _defRender(); }
-        async function _defClaimReward(){ try{ if(!_defStatus||!_defStatus.event_key)return; var r=await fetch('/api/defense/reward-claim',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({event_key:_defStatus.event_key})}); var j=await r.json(); var box=document.getElementById('defRewardBox'); if(j&&j.coins>0){ try{ player.coins=(player.coins||0)+Number(j.coins); saveData(); updatePlayerDisplay(); }catch(e){} if(box) box.textContent='🎁 ごほうび：'+j.coins+'コイン ゲット！'; } else if(box&&_defStatus.my_reward){ box.textContent='🎁 ごほうび：'+(_defStatus.my_reward.coins||0)+'コイン（受取ずみ）'; } }catch(e){} }
+        async function _defClaimReward(){ try{ if(!_defStatus||!_defStatus.event_key)return; var r=await fetch('/api/defense/reward-claim',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({event_key:_defStatus.event_key})}); var j=await r.json(); var box=document.getElementById('defRewardBox'); if(j&&j.coins>0){ try{ player.coins=(player.coins||0)+Number(j.coins); saveData(); updatePlayerDisplay(); }catch(e){} if(box) box.textContent=(j.earlier>0? ('🎁 ごほうび：'+j.coins+'コイン ゲット！（まえの 防衛戦の ぶん '+j.earlier+'コインも）') : ('🎁 ごほうび：'+j.coins+'コイン ゲット！')); } else if(box&&_defStatus.my_reward){ box.textContent='🎁 ごほうび：'+(_defStatus.my_reward.coins||0)+'コイン（受取ずみ）'; } }catch(e){} }
         function _defShowReplay(){ var rp=document.getElementById('defReplay'); if(!rp||!_defStatus||!_defStatus.result||!_defStatus.result.log){ if(rp) rp.textContent='リプレイデータがありません。'; return; } var rounds=_defStatus.result.log; var base0=_defStatus.base_hp; rp.innerHTML=rounds.map(function(rd){ return '<div style="border:1px solid #e2e8f0;border-radius:8px;padding:8px;margin-bottom:6px;"><div style="font-weight:900;font-size:12px;color:#475569;">ラウンド '+rd.r+'　🏰のこり '+rd.base+'　👾のこり '+rd.enLeft+'</div>'+_defHpBar(rd.base,base0,'#e11d48')+'<div style="font-size:12px;color:#334155;margin-top:4px;line-height:1.6;">'+rd.acts.map(function(a){return _defEsc(a);}).join('<br>')+'</div></div>'; }).join(''); }
         window.openDefense=openDefense; window.closeDefense=closeDefense; window._defPick=_defPick; window._defSetStrat=_defSetStrat; window._defDoSubmit=_defDoSubmit; window._defStartResolve=_defStartResolve; window._defShowReplay=_defShowReplay;
         // === 🧩 プログラミングバトル（リアルタイム・オートバトル：第1弾コア）===
@@ -45399,6 +45399,10 @@ async function lookupTradeCodePage() {
 }
 
 async function completeTradeExchangePage(code) {
+  if (window.__tradeBusy) return; window.__tradeBusy = true; setTimeout(function(){ window.__tradeBusy = false; }, 15000);   // TRADE_ATOMIC_V1 れんだ ぼうし
+  try { return await _completeTradeExchangePage(code); } finally { window.__tradeBusy = false; }
+}
+async function _completeTradeExchangePage(code) {
   var sel = document.getElementById('tradeMyMonsterSelPage');
   if (!sel) return;
   var uid = sel.value;
@@ -45509,6 +45513,10 @@ async function lookupTradeCode() {
 }
 
 async function completeTradeExchange(code) {
+  if (window.__tradeBusy) return; window.__tradeBusy = true; setTimeout(function(){ window.__tradeBusy = false; }, 15000);   // TRADE_ATOMIC_V1 れんだ ぼうし
+  try { return await _completeTradeExchange(code); } finally { window.__tradeBusy = false; }
+}
+async function _completeTradeExchange(code) {
   const sel = document.getElementById('tradeMyMonsterSel');
   if (!sel) return;
   const uid = sel.value;

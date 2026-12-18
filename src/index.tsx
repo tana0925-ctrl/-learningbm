@@ -2811,11 +2811,14 @@ app.post('/api/defense/reward-claim', async (c) => {
   if (!body || !body.event_key) return jsonError(c, 400, 'invalid_json')
   const classId = await defenseClassId(c.env, u.id)
   if (!classId) return c.json({ ok: true, coins: 0 })
-  const row = await c.env.DB.prepare("SELECT coins FROM defense_rewards WHERE event_key=? AND class_id=? AND user_id=?").bind(String(body.event_key), classId, u.id).first<any>()
-  if (!row) return c.json({ ok: true, coins: 0 })
-  const upd = await c.env.DB.prepare("UPDATE defense_rewards SET seen=1 WHERE event_key=? AND class_id=? AND user_id=? AND seen=0").bind(String(body.event_key), classId, u.id).run()
-  const granted = (upd.meta && upd.meta.changes > 0) ? Number(row.coins || 0) : 0
-  return c.json({ ok: true, coins: granted })
+  // DEF_CLAIM_ALL_V1（12/18）その日に 画面を ひらかなかった 子の ぶんも、まだ もらっていない ごほうびを まとめて わたす
+  const rows = await c.env.DB.prepare("SELECT event_key, coins FROM defense_rewards WHERE class_id=? AND user_id=? AND COALESCE(seen,0)=0").bind(classId, u.id).all<any>()
+  let granted = 0, today = 0
+  for (const r of ((rows && rows.results) || []) as any[]) {
+    const upd = await c.env.DB.prepare("UPDATE defense_rewards SET seen=1 WHERE event_key=? AND class_id=? AND user_id=? AND COALESCE(seen,0)=0").bind(r.event_key, classId, u.id).run()
+    if (upd.meta && upd.meta.changes > 0) { const n = Number(r.coins || 0); granted += n; if (String(r.event_key) === String(body.event_key)) today += n }
+  }
+  return c.json({ ok: true, coins: granted, today, earlier: granted - today })
 })
 
 // 教師：防衛戦の開始＋決戦時刻設定
@@ -8900,6 +8903,11 @@ app.post('/api/trade/complete', async (c) => {
   if (!offer) return jsonError(c, 404, 'offer_not_found')
   if (offer.from_user_id === u.id) return jsonError(c, 400, 'cannot_trade_with_yourself')
 
+  // TRADE_ATOMIC_V1（12/18）連打・同時送信で 交換が 何回も 走らないよう、最初の1回だけが オファーを つかむ
+  const _claim = await c.env.DB.prepare(`UPDATE trade_offers SET status='trading' WHERE id=? AND status='pending'`).bind(offer.id).run()
+  if (!_claim || !_claim.meta || Number(_claim.meta.changes || 0) < 1) return jsonError(c, 409, 'trade_in_progress')
+  const _unclaim = async () => { try { await c.env.DB.prepare(`UPDATE trade_offers SET status='pending' WHERE id=? AND status='trading'`).bind(offer.id).run() } catch (_e) {} }
+  try {
   const fromMonster = JSON.parse(offer.from_monster_json)
   const toMonster = body.monster
   { const _sp=(m)=>{ if(!m) return false; const i=Number(m.id); return i===152||i===153||i===154||(i>=935&&i<=939)||(i>=1501&&i<=1507)||m.uncapturable===true||m.isBoss===true||m.isGymLeader===true||m.isWarBoss===true; }; if(_sp(fromMonster)||_sp(toMonster)) return jsonError(c, 400, 'cannot_trade_special'); }
@@ -9016,6 +9024,7 @@ app.post('/api/trade/complete', async (c) => {
     sent: toMonster,
     fromUserName: offer.from_user_name,
   })
+  } finally { await _unclaim() }   // TRADE_ATOMIC_V1 とちゅうで やめたときは 元に もどす（完了なら completed なので 何もしない）
 })
 
 // 自分の発行中オファーをキャンセル
@@ -9045,6 +9054,11 @@ app.post('/api/rt/create', async (c) => {
 
   // 既存 waiting ルームを削除
   await c.env.DB.prepare(`DELETE FROM rt_rooms WHERE host_user_id=? AND status='waiting'`).bind(u.id).run()
+  // RT_STALE_V1（12/18）3時間より 古い 部屋は もう 使われていないので かたづける（同じ 合言葉が 使えなくなるのを ふせぐ）
+  try {
+    await c.env.DB.prepare(`DELETE FROM rt_events WHERE room_id IN (SELECT id FROM rt_rooms WHERE updated_at < datetime('now','-3 hours'))`).run()
+    await c.env.DB.prepare(`DELETE FROM rt_rooms WHERE updated_at < datetime('now','-3 hours')`).run()
+  } catch (_e) {}
 
   const customCode = body.code ? String(body.code).toUpperCase().replace(/[^A-Z0-9]/g, '') : ''
   let roomId = customCode.length >= 4 ? customCode : genRoomId()
@@ -9056,6 +9070,13 @@ app.post('/api/rt/create', async (c) => {
     }
   }
 
+  // RT_STALE_V1 合言葉が いま ほかの子の 部屋で 使われていたら、エラーで おちずに 知らせる
+  if (customCode.length >= 4) {
+    const _busy = await c.env.DB.prepare(`SELECT id FROM rt_rooms WHERE id=?`).bind(roomId).first<any>()
+    if (_busy) {   // べつの 合言葉に かえる（画面は 返した roomId を 出す）
+      for (let i = 0; i < 6; i++) { roomId = genRoomId(); const ex = await c.env.DB.prepare(`SELECT id FROM rt_rooms WHERE id=?`).bind(roomId).first<any>(); if (!ex) break }
+    }
+  }
   await c.env.DB.prepare(`
     INSERT INTO rt_rooms (id, host_user_id, host_name, host_party_json, host_area, host_hp, host_ready, guest_hp, guest_ready, battle_type, status)
     VALUES (?, ?, ?, ?, ?, 100, 0, 100, 0, ?, 'waiting')
@@ -9079,6 +9100,8 @@ app.post('/api/rt/join/:roomId', async (c) => {
   if (!room) return jsonError(c, 404, 'room_not_found')
   if (room.status !== 'waiting') return jsonError(c, 409, 'room_not_available')
   if (room.host_user_id === u.id) return jsonError(c, 400, 'cannot_join_own_room')
+  // RT_STALE_V1 3時間 以上 まえの 部屋には 入れない（相手が もう いない）
+  { const _t = Date.parse(String(room.updated_at || room.created_at || '').replace(' ', 'T') + 'Z'); if (Number.isFinite(_t) && Date.now() - _t > 3 * 3600 * 1000) return jsonError(c, 404, 'room_not_found') }
 
   await c.env.DB.prepare(`
     UPDATE rt_rooms SET guest_user_id=?, guest_name=?, guest_party_json=?, guest_ready=1, status='ready', updated_at=datetime('now')
