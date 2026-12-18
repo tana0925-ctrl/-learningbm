@@ -36845,7 +36845,10 @@ function endGymBattle(isWin) {
                     _rt.isBattling = true;
                     try {
                         window.__eggSelectedStageIndex = 0;
-                        if (typeof window.trySetMode === 'function') {
+                        /* EGG2P_SURE_V1（12/18）ふたりの 画面を かならず 対戦用に する（ひとり用の タマゴバトルに 入って しまう ことが あった） */
+                        if (typeof window.startEgg2P === 'function') {
+                            window.startEgg2P(_rt.roomId, _rt.myRole, _rt.opponentParty || [], _rt.opponentName || '友達');
+                        } else if (typeof window.trySetMode === 'function') {
                             window.trySetMode('egg');
                         }
                         // rt-battle.js の hookEggBattle がバトル開始後に VS フックを設定
